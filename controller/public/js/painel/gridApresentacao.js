@@ -4,7 +4,7 @@
  * `registrarDependenciasGridApresentacao`.
  */
 import { escapeHtml } from './textoHtmlSeguro.js';
-import { obterThumbVideoApresentacao, rotuloTipoMidiaApresentacao, srcImagemApresentacaoSeguro, svgIconeTipoMidiaApresentacao } from '../modules/midiaApresentacao.js';
+import { detectarKindApresentacaoPorMimeOuNome, ehArquivoPowerPointLocal, obterThumbVideoApresentacao, rotuloTipoMidiaApresentacao, srcImagemApresentacaoSeguro, svgIconeTipoMidiaApresentacao } from '../modules/midiaApresentacao.js';
 import { atualizarPreviewVideoAoVivo } from './playerLocalMidia.js';
 import { criarItemApresentacaoDeArquivo, renderMenuApresentacao } from './bibliotecaMidiasApresentacao.js';
 import { garantirThumbnailVideoItem, garantirVideoSrcHttp, projetarItemApresentacao, videoProjetadoAtivoNoPlayer } from './videoApresentacao.js';
@@ -49,6 +49,113 @@ function definirSelecaoCardApresentacao(idx) {
     apresentacaoCard4SubSelecionadoIdx = null;
   }
   aplicarClasseSelecaoCardsApresentacaoNoDom();
+}
+
+/*
+ * ─── Arrastar ficheiros do Explorador do Windows para os cards ───
+ *
+ * O drop entrega o ficheiro às mesmas funções que o seletor manual usa
+ * (`adicionarArquivoDiretoNoCard` / `adicionarImagemNaAreaCard4`), por isso o resultado é
+ * idêntico. Os formatos aceites são os do `accept` que cada alvo põe no seletor.
+ */
+
+/** Tipos (de `classificarArquivoParaCard`) que cada alvo aceita — espelho do `accept` do seletor. */
+const TIPOS_ACEITOS_POR_ALVO = {
+  card: ['image', 'pdf', 'ppt'],
+  card5: ['video'],
+  quad: ['image'],
+};
+
+const MENSAGEM_TIPO_RECUSADO = {
+  card: 'Este card aceita imagens, PDF ou apresentações. Use o card 5 para vídeos.',
+  card5: 'O card 5 aceita apenas vídeos.',
+  quad: 'As quatro áreas do card 4 aceitam apenas imagens.',
+};
+
+function alvoDropDoCard(idx) {
+  return idx === APRESENTACAO_IDX_CARD5 ? 'card5' : 'card';
+}
+
+/** `true` quando o arrasto traz ficheiros do sistema (não um item interno da biblioteca/cards). */
+function arrastoTrazArquivosDoSistema(dt) {
+  return !!dt && Array.from(dt.types || []).includes('Files');
+}
+
+function classificarArquivoParaCard(mime, nome) {
+  if (ehArquivoPowerPointLocal(mime, nome)) return 'ppt';
+  return detectarKindApresentacaoPorMimeOuNome(mime, nome);
+}
+
+/**
+ * Durante o `dragover` o Chromium só expõe o MIME (sem nome). MIME vazio — comum no Windows
+ * para .mkv, por exemplo — fica «indefinido» e a decisão final é feita no `drop`, com o nome.
+ * @returns {boolean|null} true aceita · false recusa · null ainda não dá para saber
+ */
+function arrastoArquivoCompativel(dt, alvo) {
+  const item = Array.from(dt?.items || []).find((x) => x.kind === 'file');
+  const mime = String(item?.type || '');
+  if (!mime) return null;
+  return TIPOS_ACEITOS_POR_ALVO[alvo].includes(classificarArquivoParaCard(mime, ''));
+}
+
+function limparFeedbackArrastoArquivo(el) {
+  el.classList.remove('drag-over', 'drag-over--arquivo', 'drag-over--recusado');
+}
+
+/**
+ * Liga num elemento (corpo de card ou área do card 4) a receção de ficheiros do Explorador.
+ * Corre em fase de captura e para a propagação (`stopImmediatePropagation`) para os handlers
+ * do arrasto interno não sobreporem o `dropEffect` nem o realce; arrastos internos (sem
+ * `Files`) seguem intactos para eles.
+ *
+ * @param {HTMLElement} el
+ * @param {'card'|'card5'|'quad'} alvo
+ * @param {(file: File) => void} aoSoltar
+ */
+function ligarDropArquivosDoSistema(el, alvo, aoSoltar) {
+  const aoPassar = (ev) => {
+    if (!arrastoTrazArquivosDoSistema(ev.dataTransfer)) return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    const ok = arrastoArquivoCompativel(ev.dataTransfer, alvo) !== false;
+    ev.dataTransfer.dropEffect = ok ? 'copy' : 'none';
+    el.classList.add('drag-over--arquivo');
+    el.classList.toggle('drag-over', ok);
+    el.classList.toggle('drag-over--recusado', !ok);
+  };
+  el.addEventListener('dragenter', aoPassar, true);
+  el.addEventListener('dragover', aoPassar, true);
+  el.addEventListener(
+    'dragleave',
+    (ev) => {
+      if (!arrastoTrazArquivosDoSistema(ev.dataTransfer)) return;
+      ev.stopImmediatePropagation();
+      /* Passar sobre um filho (imagem, nome) também dispara `dragleave`: só limpa ao sair de facto. */
+      if (ev.relatedTarget instanceof Node && el.contains(ev.relatedTarget)) return;
+      limparFeedbackArrastoArquivo(el);
+    },
+    true
+  );
+  el.addEventListener(
+    'drop',
+    (ev) => {
+      if (!arrastoTrazArquivosDoSistema(ev.dataTransfer)) return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      limparFeedbackArrastoArquivo(el);
+      const files = Array.from(ev.dataTransfer.files || []);
+      const file = files[0];
+      if (!file) return;
+      const tipo = classificarArquivoParaCard(file.type, file.name);
+      if (!TIPOS_ACEITOS_POR_ALVO[alvo].includes(tipo)) {
+        alert(MENSAGEM_TIPO_RECUSADO[alvo]);
+        return;
+      }
+      /* Como o seletor manual, um card recebe um ficheiro: com vários, vale o primeiro. */
+      aoSoltar(file);
+    },
+    true
+  );
 }
 
 /**
@@ -226,6 +333,7 @@ function montarAreaImagemCard4(sub) {
     salvarEstadoModoApresentacaoNoStorage();
     renderGridApresentacao();
   });
+  ligarDropArquivosDoSistema(slot, 'quad', (file) => adicionarImagemNaAreaCard4(file, sub));
 
   return slot;
 }
@@ -459,6 +567,7 @@ export function renderGridApresentacao() {
       salvarEstadoModoApresentacaoNoStorage();
       renderGridApresentacao();
     });
+    ligarDropArquivosDoSistema(body, alvoDropDoCard(i), (file) => adicionarArquivoDiretoNoCard(file, i));
     card.appendChild(num);
     card.appendChild(body);
     grid.appendChild(card);

@@ -8990,6 +8990,50 @@ img.ap-card5-video-thumb {
   outline-offset: -4px;
 }
 
+/* Arquivo arrastado do Explorador sobre um card / área do card 4: realce + rótulo «Soltar». */
+.ap-card-body.drag-over--arquivo,
+.ap-quad-slot.drag-over--arquivo {
+  position: relative;
+}
+.ap-card-body.drag-over--arquivo.drag-over,
+.ap-quad-slot.drag-over--arquivo.drag-over {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.ap-card-body.drag-over--arquivo::after,
+.ap-quad-slot.drag-over--arquivo::after {
+  content: 'Soltar para adicionar';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  pointer-events: none;
+}
+.ap-quad-slot.drag-over--arquivo::after {
+  content: 'Soltar';
+  font-size: 11px;
+}
+.ap-card-body.drag-over--recusado,
+.ap-quad-slot.drag-over--recusado {
+  outline: 2px dashed var(--red);
+  outline-offset: -8px;
+}
+.ap-quad-slot.drag-over--recusado {
+  outline-offset: -4px;
+}
+.ap-card-body.drag-over--recusado::after,
+.ap-quad-slot.drag-over--recusado::after {
+  content: 'Formato não aceito';
+  color: var(--red);
+}
+
 .ap-quad-live {
   position: absolute;
   top: 4px;
