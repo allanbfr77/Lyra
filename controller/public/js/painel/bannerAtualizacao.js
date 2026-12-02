@@ -16,17 +16,34 @@ export const lyraUpdaterUiState = {
   ultimoPayload: null,
 };
 
-/** Tira a 1.ª linha das notas quando é só o título desta versão («Versão 2.2.0», «v2.2.0»…). */
-function notasSemCabecalhoDaVersao(notas, versao) {
+/** Linha que abre a secção de uma versão nas notas («Versão 2.2.0», «v2.2.0», «2.2.0:»…). */
+const RE_CABECALHO_VERSAO = /^\s*(?:vers[ãa]o\s+|v)?(\d+\.\d+\.\d+(?:[-+][\w.]+)?)\s*:?\s*$/i;
+
+/**
+ * Só as notas da versão disponível, sem o título dela: a versão já aparece uma vez acima.
+ * As notas acumulam as versões anteriores («Versão 2.2.0», «Versão 2.1.1»…); essas ficam
+ * de fora. Se as notas não tiverem cabeçalhos de versão, vão inteiras.
+ */
+function notasSomenteDaVersao(notas, versao) {
   const texto = String(notas || '').trim();
-  if (!texto || !versao) return texto;
+  if (!texto) return texto;
+  const v = String(versao || '').toLowerCase();
   const linhas = texto.split('\n');
-  const primeira = linhas[0].trim().toLowerCase().replace(/[:\s]+$/, '');
-  const v = versao.toLowerCase();
-  if ([`versão ${v}`, `versao ${v}`, `v${v}`, v].includes(primeira)) {
-    return linhas.slice(1).join('\n').trim();
+  let inicio = 0;
+  if (v) {
+    const idx = linhas.findIndex((l) => (l.match(RE_CABECALHO_VERSAO)?.[1] || '').toLowerCase() === v);
+    if (idx >= 0) inicio = idx + 1;
   }
-  return texto;
+  /* Sem a secção desta versão, fica a primeira secção (a mais recente). */
+  if (inicio === 0 && RE_CABECALHO_VERSAO.test(linhas[0])) inicio = 1;
+  let fim = linhas.length;
+  for (let i = inicio; i < linhas.length; i++) {
+    if (RE_CABECALHO_VERSAO.test(linhas[i])) {
+      fim = i;
+      break;
+    }
+  }
+  return linhas.slice(inicio, fim).join('\n').trim();
 }
 
 function montarTextoDetalhesAtualizacao(payload, incluirPergunta = true) {
@@ -37,10 +54,8 @@ function montarTextoDetalhesAtualizacao(payload, incluirPergunta = true) {
   } else {
     partes.push('Há uma nova versão disponível para o Lyra Controlador.');
   }
-  /* Sem «Release: vX» nem o cabeçalho «Versão X» das notas: os três diziam a mesma versão
-     nas três primeiras linhas. A versão aparece uma vez, acima; as notas começam nos itens.
-     Cabeçalhos de versões anteriores (ex.: «Versão 2.1.1») ficam — separam as secções. */
-  const notas = notasSemCabecalhoDaVersao(payload?.notes, versao);
+  /* Só as notas da versão disponível; as das versões anteriores ficam de fora. */
+  const notas = notasSomenteDaVersao(payload?.notes, versao);
   if (notas) {
     partes.push(`O que mudou:\n${notas}`);
   }
