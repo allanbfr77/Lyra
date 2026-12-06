@@ -6996,14 +6996,14 @@ body.app-mod-slides #layout-biblia {
    Modo Slides — layout em 3 colunas (só posicionamento; cores, bordas e
    seleção continuam as das regras acima).
 
-     ┌───────────┬──────────────────────────────────────┬─────────────┐
+     ┌─────────────┬──────────────────────────────────────┬───────────┐
      │ cabeçalho (linha 1, atravessa tudo)                              │
-     ├───────────┼──────────────────────────────────────┼─────────────┤
-     │ PLAYLIST  │ título + subtítulo      Colunas Zoom │ TELÃO 16:9  │
-     │ (col 1,   ├──────────────────────────────────────┤ TV    16:9  │
-     │  altura   │ grade de slides (rola na vertical)   │ botões      │
-     │  total)   │                                      │ (col 3)     │
-     └───────────┴──────────────────────────────────────┴─────────────┘
+     ├─────────────┼──────────────────────────────────────┼───────────┤
+     │ TELÃO 16:9  │ título + subtítulo      Colunas Zoom │ PLAYLIST  │
+     │ TV    16:9  ├──────────────────────────────────────┤ (col 3,   │
+     │ botões      │ grade de slides (rola na vertical)   │  altura   │
+     │ (col 1)     │                                      │  total)   │
+     └─────────────┴──────────────────────────────────────┴───────────┘
 
    Fica depois de todas as regras de `body.app-mod-slides` de propósito: mesma
    especificidade, a última vence.
@@ -7012,16 +7012,16 @@ body.app-mod-slides,
 body.app-mod-slides.slides-rail-aberto {
   --slides-playlist-w: 360px;
   --slides-ctrl-w: 400px;
-  grid-template-columns: var(--slides-playlist-w) minmax(0, 1fr) var(--slides-ctrl-w);
+  grid-template-columns: var(--slides-ctrl-w) minmax(0, 1fr) var(--slides-playlist-w);
   grid-template-rows: auto auto minmax(0, 1fr);
 }
 
-/* Coluna 1 — playlist, altura total. */
+/* Coluna 3 — playlist, altura total. A divisória com a grade é o `border-left` da regra
+   base de `.panel-playlist`. */
 body.app-mod-slides .panel-playlist {
-  grid-column: 1;
+  grid-column: 3;
   grid-row: 2 / span 2;
-  /* Divisória fina entre playlist e grade. */
-  border-right: 1px solid var(--border);
+  border-right: 0;
 }
 
 /* Coluna 2 — cabeçalho da grade (título à esquerda, Colunas/Zoom à direita)… */
@@ -7153,12 +7153,12 @@ body.app-mod-slides .slides-dock-bar-right > .slides-dock-zoom-group {
   gap: 10px;
 }
 
-/* Coluna 3 — painel de controle de largura fixa: prévias 16:9 + botões. */
+/* Coluna 1 — painel de controle de largura fixa: prévias 16:9 + botões. */
 body.app-mod-slides .panel-centro {
-  grid-column: 3;
+  grid-column: 1;
   grid-row: 2 / span 3;
-  /* Divisória fina entre grade e painel de controle. */
-  border-left: 1px solid var(--border);
+  /* Divisória fina entre painel de controle e grade. */
+  border-right: 1px solid var(--border);
   justify-self: stretch;
   width: auto;
   min-width: 0;
