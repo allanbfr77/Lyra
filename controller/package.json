@@ -1,6 +1,6 @@
 {
   "name": "lyra-controller",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Controlador Lyra — PC operador",
   "main": "src/main.js",
   "scripts": {
@@ -98,7 +98,7 @@
       "releaseType": "release"
     },
     "releaseInfo": {
-      "releaseNotes": "Versão 2.3.0\n• Mídias: agora dá para arrastar arquivos do Explorador do Windows e soltar direto sobre um card. O card mostra um realce enquanto o arquivo passa por cima e avisa quando o formato não é aceito."
+      "releaseNotes": "Versão 2.4.0\n• Slides: as colunas laterais trocaram de lado. As prévias do TELÃO e da TV, com os botões de controle, ficam agora à esquerda, e a playlist à direita. A grade de slides continua no centro e tudo funciona como antes.\n• Aviso de atualização: mostra só as novidades da versão disponível, sem repetir as notas das versões anteriores."
     }
   }
 }
