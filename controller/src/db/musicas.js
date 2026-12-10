@@ -608,8 +608,18 @@ function criarMusicaUsuarioNoDb(titulo, artista, estrofes, opts = {}) {
   );
 }
 
-/** Cópia B — nova versão nomeada a partir do conteúdo atual do registro (sem alterar o pai). */
-function criarVersaoMusicaNoDb(idRaw, rotuloRaw) {
+/**
+ * Cópia B — nova versão nomeada, filha do registro (que não é alterado).
+ *
+ * Sem `conteudo`, a versão nasce com o conteúdo gravado do registro. Com
+ * `conteudo.estrofes`, nasce já com a letra editada — é assim que a Home salva
+ * as alterações feitas no Original como uma versão nova com o nome escolhido.
+ * Título e artista são um dado único da família: se vierem, propagam a todas
+ * as versões, como em `atualizarMusicaNoDb`.
+ *
+ * @param {{titulo?:string, artista?:string, estrofes?:string[]}} [conteudo]
+ */
+function criarVersaoMusicaNoDb(idRaw, rotuloRaw, conteudo = {}) {
   const id = parseInt(idRaw, 10);
   if (!Number.isFinite(id)) return { ok: false, erro: 'id inválido' };
   const rotulo = String(rotuloRaw || '').trim();
@@ -618,21 +628,27 @@ function criarVersaoMusicaNoDb(idRaw, rotuloRaw) {
   const row = obterMusicaUsuarioPorId(id);
   if (!row) return { ok: false, erro: 'Não encontrado' };
 
-  const estrofes = parseEstrofesJson(row.estrofes);
+  const estrofes = Array.isArray(conteudo.estrofes)
+    ? conteudo.estrofes.map((s) => (typeof s === 'string' ? s : String(s ?? '')))
+    : parseEstrofesJson(row.estrofes);
   if (!estrofes.length) return { ok: false, erro: 'estrofes vazias' };
 
+  const titulo = conteudo.titulo != null ? String(conteudo.titulo).trim() : String(row.titulo || '').trim();
+  if (!titulo) return { ok: false, erro: 'titulo obrigatório' };
+  const artista = conteudo.artista != null ? String(conteudo.artista).trim() : String(row.artista || '').trim();
+
+  const familiaRootId = resolverRootIdDaMusica(row);
   /* Nome já usado por outra versão da mesma música: não grava nada. */
-  if (existeRotuloVersaoNaFamilia(resolverRootIdDaMusica(row), rotulo)) {
+  if (existeRotuloVersaoNaFamilia(familiaRootId, rotulo)) {
     return erroRotuloDuplicado(rotulo);
   }
 
-  const fork = inserirCopiaMusica(
-    row,
-    String(row.titulo || '').trim(),
-    String(row.artista || '').trim(),
-    estrofes,
-    { rotulo }
-  );
+  const fork = inserirCopiaMusica(row, titulo, artista, estrofes, { rotulo });
+  if (conteudo.titulo != null || conteudo.artista != null) {
+    getDb()
+      .prepare('UPDATE musicas SET titulo=?, artista=? WHERE root_id=? OR id=?')
+      .run(titulo, artista, familiaRootId, familiaRootId);
+  }
   return {
     ok: true,
     forked: true,

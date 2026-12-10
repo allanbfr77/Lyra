@@ -20,7 +20,8 @@ window.__fixtureFetch = async (url, opts = {}) => {
  const u = new URL(String(url), location.href); const p=u.pathname;
  window.__requests.push({path:p,search:u.search,method:opts.method||'GET'});
  if(p.endsWith('/api/comando/exibir_apresentacao')&&opts.body){try{(window.__apresentacoes ||= []).push(JSON.parse(opts.body))}catch(_){}}
- if(window.__saveFail && opts.method==='PUT') return new Response(JSON.stringify({erro:'Falha simulada'}),{status:500});
+ if(window.__saveFail && (opts.method==='PUT'||p.endsWith('/criar-versao'))) return new Response(JSON.stringify({erro:'Falha simulada'}),{status:500});
+ if(p.endsWith('/criar-versao')){const pai=window.__songs.find(s=>s.id===Number(p.split('/')[3]));const b=JSON.parse(opts.body||'{}');const nova={...structuredClone(pai),...b,id:Math.max(...window.__songs.map(s=>s.id))+1,parent_id:pai.id,root_id:1};delete nova.rotulo;nova.rotulo=b.rotulo;window.__songs.push(nova);return new Response(JSON.stringify({ok:true,forked:true,id:nova.id,rootId:1,rotulo:b.rotulo,musica:nova}),{status:201,headers:{'Content-Type':'application/json'}});}
  let data={};
  if(p==='/api/musicas') data=window.__bibFix||[window.__songs[0]];
  else if(/\\/api\\/musicas\\/\\d+\\/versoes/.test(p)) data=window.__semVersoes?{versoes:[]}:{root_id:1,versoes:window.__songs};
@@ -222,16 +223,39 @@ async function run() {
   await check('trocar versão pede confirmação de alterações',`__homeTest.state().id===2 && !document.getElementById('app-dialog-overlay').hidden`);
   await js(`document.getElementById('app-dialog-cancel').click()`);await pause();
   await check('cancelar troca preserva versão e texto',`__homeTest.state().id===2 && document.getElementById('centro-letra-completa-ta').value==='Letra alterada'`);
-  await js(`window.__saveFail=true;document.getElementById('btn-salvar-musica').click()`);await pause();
+  // Salvar sobre a versão original (Cópia padrão, «Cópia/Original») pede o nome de uma versão nova.
+  const nomeVersao = (t) => `(()=>{const i=document.querySelector('#app-dialog-body input');i.value=${JSON.stringify(t)};document.getElementById('app-dialog-ok').click()})()`;
+  await js(`window.__requests.length=0;document.getElementById('btn-salvar-musica').click()`);await pause(250);
+  await check('original: Salvar abre a caixa pedindo o nome da nova versão',`!document.getElementById('app-dialog-overlay').hidden && document.getElementById('app-dialog-head').textContent==='Nova versão' && !!document.querySelector('#app-dialog-body input') && !__requests.some(r=>r.method==='PUT')`);
+  await js(`document.getElementById('app-dialog-cancel').click()`);await pause(250);
+  await check('original: cancelar o nome não grava e mantém o editor com o texto',`__homeTest.state().id===2 && __homeTest.state().full && document.getElementById('centro-letra-completa-ta').value==='Letra alterada' && !__requests.some(r=>r.method!=='GET')`);
+  await js(`window.__saveFail=true;document.getElementById('btn-salvar-musica').click()`);await pause(250);
+  await js(nomeVersao('Ao vivo'));await pause(250);
+  await js(`document.querySelector('#app-dialog-overlay:not([hidden]) #app-dialog-ok')?.click()`);await pause(150);
   await check('falha ao salvar mantém editor aberto',`__homeTest.state().full && document.getElementById('centro-letra-completa-ta').value==='Letra alterada'`);
-  await js(`window.__saveFail=false;document.getElementById('btn-salvar-musica').click()`);await pause(250);
-  await check('salvar grava pelo handler existente e volta à visualização da letra completa',`__homeTest.state().full && document.getElementById('centro-letra-completa-ta').readOnly===true && __homeTest.state().slides[0]==='Letra alterada'`);
+  await js(`window.__saveFail=false;window.__requests.length=0;document.getElementById('btn-salvar-musica').click()`);await pause(250);
+  await js(nomeVersao('Ao vivo'));await pause(400);
+  await check('original: confirma o nome e grava uma versão nova com ele (criar-versao)',`__songs[3]?.rotulo.toUpperCase()==='AO VIVO' && __songs[3].estrofes[0]==='Letra alterada' && __requests.some(r=>r.method==='POST'&&r.path==='/api/musicas/2/criar-versao') && document.getElementById('app-dialog-overlay').hidden`);
+  await check('original: abre a versão nova e volta à visualização da letra completa',`__homeTest.state().id===4 && __homeTest.state().full && document.getElementById('centro-letra-completa-ta').readOnly===true && __homeTest.state().slides[0]==='Letra alterada'`);
+  await check('original: a versão original fica intacta (nada gravado por cima)',`__songs[1].estrofes[0]!=='Letra alterada' && !__requests.some(r=>r.method==='PUT')`);
+  // Versão não original: grava por cima, sem caixa.
+  await js(`window.__requests.length=0;document.getElementById('btn-editar-letra').click()`);await pause(300);
+  await js(`(()=>{const t=document.getElementById('centro-letra-completa-ta');t.value='Letra da versão Ao vivo';t.dispatchEvent(new Event('input',{bubbles:true}))})();document.getElementById('btn-salvar-musica').click()`);await pause(400);
+  await check('não original: Salvar grava por cima, sem pedir nome',`document.getElementById('app-dialog-overlay').hidden && __homeTest.state().id===4 && __requests.some(r=>r.method==='PUT'&&r.path==='/api/musicas/4') && !__requests.some(r=>r.path.endsWith('/criar-versao')) && __songs[3].estrofes[0]==='Letra da versão Ao vivo'`);
+  // Modo Slides: versão original grava direto (o servidor decide a cópia «Editada»), sem caixa.
+  await js(`(async()=>{await __homeTest.seed();document.body.classList.add('app-mod-slides');window.__requests.length=0;const ee=await import('./js/painel/editorEstrofes.js'),ep=await import('./js/painel/estadoPainel.js');ep.estadoPainel.musicaAtiva.estrofes[0]='Rápida no Slides';window.__okSlides=await ee.persistirMusicaAtivaNoServidor();document.body.classList.remove('app-mod-slides')})()`);await pause(400);
+  await check('modo Slides: versão original salva direto, sem caixa de nome',`window.__okSlides===true && document.getElementById('app-dialog-overlay').hidden && __requests.some(r=>r.method==='PUT'&&r.path==='/api/musicas/2') && !__requests.some(r=>r.path.endsWith('/criar-versao'))`);
+  await js(`__songs.length=3;__songs[1].estrofes=structuredClone(__songs[0].estrofes);__songs[1].estrofes[0]='Letra alterada';__homeTest.seed()`);await pause(150);
+  // Volta ao estado em que o fluxo de salvar deixava a tela: letra completa, em visualização.
+  await js(`document.getElementById('btn-modo-letra-completa').click()`);await pause();
   await js(`document.querySelector('[data-versao-id="3"]').click()`);await pause();
   await check('dropdown identifica versão ativa e atualiza prévia',`__homeTest.state().id===3 && document.querySelector('.home-other-versions summary').textContent.toUpperCase().includes('ACÚSTICA') && document.getElementById('pl-pv-slide').textContent.includes('VERSÃO ACÚSTICA')`);
   await js(`__homeTest.versaoBase.aplicar({root_id:7},7,'copia-teste')`);
   await check('Versões: aplicar a base da música grava raiz e versão local no estado do núcleo (setters)',`__homeTest.versaoBase.raiz()===7 && __homeTest.versaoBase.local()==='copia-teste'`);
   await js(`__homeTest.versaoBase.aplicar({root_id:1},3,null)`);
   await check('Versões: sem versão local o estado volta a nulo',`__homeTest.versaoBase.raiz()===1 && __homeTest.versaoBase.local()===null`);
+  // Seleciona de fato uma cópia (a «Acústica») antes de pedir a exclusão.
+  await js(`(async()=>{await __homeTest.seed();document.querySelector('[data-versao-id="3"]').click()})()`);await pause(250);
   await js(`document.getElementById('btn-apagar-copia-versao').click()`);await pause();
   await check('apagar versão mantém confirmação',`!document.getElementById('app-dialog-overlay').hidden && !__requests.some(r=>r.method==='DELETE')`);
   await js(`document.getElementById('app-dialog-cancel').click();__songs[1].estrofes=structuredClone(__songs[0].estrofes);__homeTest.seed()`);await pause();

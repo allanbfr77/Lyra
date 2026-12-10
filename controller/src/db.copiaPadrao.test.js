@@ -435,3 +435,29 @@ test('nome «Cópia» ocupado por outra versão: a Cópia padrão não o recuper
   /* Renomear aqui daria duas «Cópia» no cabeçalho — fica como está. */
   assert.strictEqual(rotuloDe(r.copiaId), 'Editada');
 });
+
+test('criar versão com a letra editada: nasce com o conteúdo e o nome, sem tocar no pai', () => {
+  const db = bancoLimpo();
+  const ins = inserirMusicaUsuario('Uma', 'A', ['original']);
+  const v = criarVersaoMusicaNoDb(ins.copiaId, 'Ao vivo', { titulo: 'Uma', artista: 'A', estrofes: ['nova letra'] });
+  assert.strictEqual(v.ok, true);
+  const nova = db.prepare('SELECT * FROM musicas WHERE id = ?').get(v.id);
+  assert.deepStrictEqual(JSON.parse(nova.estrofes), ['nova letra']);
+  assert.strictEqual(nova.rotulo, 'Ao vivo');
+  assert.strictEqual(Number(nova.parent_id), Number(ins.copiaId));
+  const copia = db.prepare('SELECT * FROM musicas WHERE id = ?').get(ins.copiaId);
+  assert.deepStrictEqual(JSON.parse(copia.estrofes), ['original']);
+  assert.strictEqual(copia.rotulo, 'Cópia');
+  const original = db.prepare('SELECT * FROM musicas WHERE id = ?').get(ins.id);
+  assert.deepStrictEqual(JSON.parse(original.estrofes), ['original']);
+});
+
+test('criar versão com letra editada recusa nome repetido sem gravar nada', () => {
+  const db = bancoLimpo();
+  const ins = inserirMusicaUsuario('Uma', 'A', ['original']);
+  assert.strictEqual(criarVersaoMusicaNoDb(ins.id, 'Ao vivo', { estrofes: ['a'] }).ok, true);
+  const antes = db.prepare('SELECT COUNT(*) AS c FROM musicas').get().c;
+  const dup = criarVersaoMusicaNoDb(ins.id, 'ao vivo', { estrofes: ['b'] });
+  assert.strictEqual(dup.ok, false);
+  assert.strictEqual(db.prepare('SELECT COUNT(*) AS c FROM musicas').get().c, antes);
+});

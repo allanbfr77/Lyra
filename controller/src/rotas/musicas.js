@@ -294,7 +294,11 @@ function registrarRotasMusicas(expressApp, deps) {
       const id = parseInt(req.params.id, 10);
       if (!Number.isFinite(id)) return res.status(400).json({ erro: 'id inválido' });
       const rotulo = String(req.body?.rotulo || '').trim();
-      const r = criarVersaoMusicaNoDb(id, rotulo);
+      /* Letra/título/artista opcionais: a versão nasce já com as alterações da Home. */
+      const { titulo, artista, estrofes } = req.body || {};
+      if (estrofes !== undefined && (!Array.isArray(estrofes) || estrofes.length === 0))
+        return res.status(400).json({ erro: 'estrofes deve ser um array não vazio' });
+      const r = criarVersaoMusicaNoDb(id, rotulo, { titulo, artista, estrofes });
       /* `codigo` deixa o painel saber que é nome repetido e pedir outro nome. */
       if (!r.ok)
         return res

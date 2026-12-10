@@ -12,7 +12,8 @@ import { aplicarLayoutModoLetraCompleta, atualizarToolbarModoLetraCompleta,edica
 import { estadoPainel, projecao } from './estadoPainel.js';
 import { abrirSlideQuickEditModal, renderSlidesStrip } from './slidesStrip.js';
 import { atualizarBotoesSalvarCancelarBarraPadrao, atualizarToolbarCaixaLetrasEdicao, atualizarToolbarModoEdicao, marcacaoEstrofeEditor, metadadosMusicaSujosNaHome } from './toolbarEdicaoHome.js';
-import { atualizarCopiaLocal, carregarVersoesMusicaServidor, obterRootIdMusicaAtiva, versaoAtivaParaCompararPlaylist } from './copiasLocaisPainel.js';
+import { atualizarCopiaLocal, carregarVersoesMusicaServidor, musicaAtivaEhOriginalServidor, obterRootIdMusicaAtiva, versaoAtivaParaCompararPlaylist } from './copiasLocaisPainel.js';
+import { ehRotuloCopiaPadrao } from './playlistLinhaUi.js';
 import { atualizarPreviewOperador, atualizarSlidesInstrucoes } from './previewProjecao.js';
 import { ehModoSlidesOperador } from './modosUi.js';
 import { emitirEstrofeAoServidor, exibirEstrofe, projetarPorDuploCliqueCentral } from './projecaoMusica.js';
@@ -646,6 +647,66 @@ function removerEstrofeEditor(index) {
   atualizarPreviewOperador();
 }
 
+/**
+ * A versão aberta é a «original» do ponto de vista da Home: o ORIGINAL protegido
+ * ou a Cópia padrão («Cópia/Original»), que é o que abre por padrão. Gravar a
+ * letra sobre qualquer uma delas viraria «Editada» automaticamente.
+ */
+function versaoAtivaEhOriginalNaHome() {
+  if (!estadoPainel.musicaAtiva || estadoPainel.musicaBancoFonte === 'catalog') return false;
+  return musicaAtivaEhOriginalServidor() || ehRotuloCopiaPadrao(estadoPainel.musicaAtiva.rotulo);
+}
+
+/** A letra a gravar difere da gravada no servidor? Comparação estrita, como a do servidor. */
+async function letraDifereDoServidor(api, id, estrofes) {
+  const res = await fetch(`${api}/api/musicas/${id}`);
+  if (!res.ok) throw new Error('Não foi possível ler a versão gravada.');
+  const gravada = await res.json();
+  const atuais = Array.isArray(gravada?.estrofes) ? gravada.estrofes.map((s) => String(s ?? '')) : [];
+  return atuais.length !== estrofes.length || atuais.some((s, i) => s !== estrofes[i]);
+}
+
+/**
+ * Pede o nome e cria a versão no servidor (`criar-versao`), repetindo o pedido
+ * quando o nome já existe na música. `null` = o operador cancelou ou deu erro
+ * (já avisado). Com `conteudo`, a versão nasce com essa letra/título/artista.
+ */
+async function pedirNomeECriarVersao(idNum, conteudo = null) {
+  let sugestao = '';
+  let avisoNomeRepetido = '';
+  for (;;) {
+    const nome = await appPrompt('Nome da nova versão:', {
+      title: 'Nova versão',
+      defaultValue: sugestao,
+      emptyMsg: 'Digite um nome para a versão.',
+      auxText: avisoNomeRepetido || undefined,
+    });
+    if (!nome) return null;
+    try {
+      const res = await fetch(`${getControllerApiBase()}/api/musicas/${idNum}/criar-versao`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rotulo: nome, ...(conteudo || {}) }),
+      });
+      const resposta = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (resposta.codigo === ERRO_ROTULO_DUPLICADO_API) {
+          await appAlert(resposta.erro, 'Nome de versão repetido');
+          sugestao = nome;
+          avisoNomeRepetido = resposta.erro;
+          continue;
+        }
+        await appAlert(resposta.erro || `Não foi possível criar a versão (HTTP ${res.status}).`);
+        return null;
+      }
+      return resposta;
+    } catch (e) {
+      await appAlert(e?.message || 'Não foi possível criar a nova versão.');
+      return null;
+    }
+  }
+}
+
 export async function persistirMusicaAtivaNoServidor() {
   if (!estadoPainel.musicaAtiva) {
     alert('Nenhuma música selecionada.');
@@ -687,7 +748,7 @@ export async function persistirMusicaAtivaNoServidor() {
 
   const api = getControllerApiBase();
 
-  async function aplicarMusicaRecarregada(idAlvo, forked) {
+  async function aplicarMusicaRecarregada(idAlvo, forked, nomeada = false) {
     await carregarMusicas();
     const res2 = await fetch(`${api}/api/musicas/${idAlvo}`);
     if (!res2.ok) throw new Error('Não foi possível recarregar a música.');
@@ -710,7 +771,7 @@ export async function persistirMusicaAtivaNoServidor() {
     renderSlidesStrip();
     atualizarPreviewOperador();
     atualizarToolbarModoEdicao();
-    if (forked && !ehModoSlidesOperador()) {
+    if (forked && !nomeada && !ehModoSlidesOperador()) {
       await appAlert(
         'As alterações foram gravadas numa nova cópia. O original no servidor foi preservado.',
         'Cópia criada'
@@ -735,6 +796,30 @@ export async function persistirMusicaAtivaNoServidor() {
   }
 
   try {
+    /* Home, fora do modo Slides: alterar a letra da versão original pede um nome e
+       grava uma versão nova — a original fica intacta. No modo Slides (edição
+       rápida) e nas demais versões, segue a gravação direta abaixo. */
+    if (
+      !ehModoSlidesOperador() &&
+      versaoAtivaEhOriginalNaHome() &&
+      (await letraDifereDoServidor(api, idPersistencia, estrofesPayload))
+    ) {
+      const criada = await pedirNomeECriarVersao(idPersistencia, {
+        titulo,
+        artista: estadoPainel.musicaAtiva.artista,
+        estrofes: estrofesPayload,
+      });
+      if (!criada) {
+        /* Cancelou: fora de uma edição (ex.: edição rápida de um slide) a
+           alteração já estava aplicada na tela — volta ao que está gravado. */
+        if (!estadoPainel.modoEdicaoEstrofes && !estadoPainel.modoLetraCompletaCentral) {
+          await aplicarMusicaRecarregada(idPersistencia, false);
+        }
+        return false;
+      }
+      return await concluirGravacao({ id: criada.id, forked: true, rootId: criada.rootId }, true);
+    }
+
     const bodyJson = JSON.stringify({
       titulo,
       artista: estadoPainel.musicaAtiva.artista,
@@ -769,11 +854,18 @@ export async function persistirMusicaAtivaNoServidor() {
       return false;
     }
 
-    const data = await res.json().catch(() => ({}));
+    return await concluirGravacao(await res.json().catch(() => ({})), false);
+  } catch (e) {
+    alert(e.message || 'Erro ao salvar no banco local do controlador.');
+    return false;
+  }
+
+  /** Depois de gravar (por cima ou numa versão nova): recarrega e reponta a playlist. */
+  async function concluirGravacao(data, nomeada) {
     const forked = !!data.forked;
     const idAlvo = forked && data.id != null ? Number(data.id) : idPersistencia;
     estadoPainel.musicaVersaoLocalId = null;
-    await aplicarMusicaRecarregada(idAlvo, forked);
+    await aplicarMusicaRecarregada(idAlvo, forked, nomeada);
     /**
      * Fork = a edição virou uma versão nova; a playlist do dia continuaria a apontar
      * para o original imutável e recarregaria a letra antiga ao reentrar no modo slides.
@@ -790,9 +882,6 @@ export async function persistirMusicaAtivaNoServidor() {
       if (repontou) renderPlaylist();
     }
     return true;
-  } catch (e) {
-    alert(e.message || 'Erro ao salvar no banco local do controlador.');
-    return false;
   }
 }
 
@@ -823,41 +912,8 @@ export async function iniciarCriarNovaVersao() {
 
   /* Duas versões da mesma música não podem ter o mesmo nome: quando o servidor
      recusa por nome repetido, avisa e volta a pedir outro — sem gravar nada. */
-  let sugestao = '';
-  let avisoNomeRepetido = '';
-  let payload = null;
-  for (;;) {
-    const nome = await appPrompt('Nome da nova versão:', {
-      title: 'Nova versão',
-      defaultValue: sugestao,
-      emptyMsg: 'Digite um nome para a versão.',
-      auxText: avisoNomeRepetido || undefined,
-    });
-    if (!nome) return;
-    try {
-      const res = await fetch(`${getControllerApiBase()}/api/musicas/${idNum}/criar-versao`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rotulo: nome }),
-      });
-      const resposta = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (resposta.codigo === ERRO_ROTULO_DUPLICADO_API) {
-          await appAlert(resposta.erro, 'Nome de versão repetido');
-          sugestao = nome;
-          avisoNomeRepetido = resposta.erro;
-          continue;
-        }
-        await appAlert(resposta.erro || `Não foi possível criar a versão (HTTP ${res.status}).`);
-        return;
-      }
-      payload = resposta;
-      break;
-    } catch (e) {
-      await appAlert(e?.message || 'Não foi possível criar a nova versão.');
-      return;
-    }
-  }
+  const payload = await pedirNomeECriarVersao(idNum);
+  if (!payload) return;
 
   try {
     const nova = payload.musica;

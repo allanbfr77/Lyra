@@ -30,6 +30,14 @@ const ROTULOS_VERSAO_EXIBICAO = new Map([
   ['cópia/manual'.normalize('NFC'), 'Cópia/Manual'],
 ]);
 
+/**
+ * A versão é a Cópia padrão (gravada «Cópia», exibida «Cópia/Original»)? É a que
+ * abre por padrão e, enquanto tiver esse nome, representa o Original na Home.
+ */
+export function ehRotuloCopiaPadrao(rotulo) {
+  return ROTULOS_VERSAO_EXIBICAO.get(String(rotulo || '').trim().normalize('NFC').toLocaleLowerCase('pt-BR')) === 'Cópia/Original';
+}
+
 /** Rótulo gravado na cópia criada por importação (`ROTULO_COPIA_IMPORTADA`). */
 const ROTULO_VERSAO_IMPORTADA_BRUTO = 'cópia/importada'.normalize('NFC');
 
