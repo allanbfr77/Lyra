@@ -4817,31 +4817,6 @@ body.app-mod-slides .preview-stack-item--destaque-solo {
   flex-shrink: 0;
 }
 
-.search-box-limpar {
-  position: absolute;
-  right: 5px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 17px;
-  height: 17px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-dim);
-  font-size: var(--fs-650);
-  line-height: 1;
-  cursor: pointer;
-}
-.search-box-limpar:hover {
-  color: var(--text);
-  background: color-mix(in srgb, var(--text) 12%, transparent);
-}
-.search-box-limpar[hidden] { display: none; }
-
 .banco-letras-ajuda {
   font-size: var(--fs-200);
   line-height: 1.45;
@@ -5487,25 +5462,62 @@ body.app-mod-slides .preview-stack-item--destaque-solo {
 .banco-busca-local-wrap {
   position: relative;
 }
-.bib-busca-lupa {
-  position: absolute;
-  left: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 15px;
-  height: 15px;
-  color: var(--bib-busca-ico);
-  pointer-events: none;
-}
 #busca.search-box {
   background: var(--bib-busca-bg);
   border-color: transparent;
   border-radius: 6px;
-  padding: 7px 10px 7px 31px;
+  /* Direita: espaço da lupa (4 + 32 + 8); com o «×» visível, mais 2 + 32. */
+  padding: 7px 44px 7px 12px;
   font-size: var(--fs-500);
+}
+.banco-busca-local-wrap:has(#busca-limpar:not([hidden])) #busca.search-box {
+  padding-right: 78px;
 }
 #busca.search-box:focus {
   border-color: var(--bib-ouro);
+}
+/* Ponta direita do campo: lupa (buscar) e «×» (limpar), sem separador. */
+.busca-acoes {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.busca-acao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--bib-busca-ico);
+  font-size: var(--fs-650);
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.12s ease, background-color 0.12s ease, opacity 0.12s ease;
+}
+.busca-acao svg {
+  width: 16px;
+  height: 16px;
+}
+.busca-acao[hidden] { display: none; }
+.busca-acao:not(:disabled):hover {
+  color: var(--bib-ouro);
+  background: color-mix(in srgb, var(--bib-ouro) 12%, transparent);
+}
+.busca-acao:focus-visible {
+  outline: 2px solid var(--bib-ouro);
+  outline-offset: -2px;
+}
+.busca-acao:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 .btn-estrofe-quick {
   opacity: 0.3;

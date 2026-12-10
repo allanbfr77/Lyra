@@ -263,11 +263,14 @@
           </button>
         </div>
         <div class="banco-busca-local-wrap" id="banco-busca-local-wrap">
-          <svg class="bib-busca-lupa" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
           <label class="sr-only" for="busca">Buscar música ou letra na biblioteca</label>
           <!-- Campo único da Biblioteca e do Online: o texto não muda com o toggle; cada modo busca com ele. -->
           <input type="text" class="search-box" id="busca" placeholder="Buscar música ou letra" autocomplete="off" oninput="filtrar();onBuscaLetrasInput()">
-          <button type="button" class="search-box-limpar" id="busca-limpar" title="Limpar busca" aria-label="Limpar busca" hidden onclick="limparBuscaLetras({ focar: true })">×</button>
+          <!-- Ponta direita do campo: buscar (mesma ação do Enter) e limpar. -->
+          <div class="busca-acoes">
+            <button type="button" class="busca-acao busca-buscar" id="busca-buscar" title="Buscar" aria-label="Buscar" disabled><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg></button>
+            <button type="button" class="busca-acao search-box-limpar" id="busca-limpar" title="Limpar busca" aria-label="Limpar busca" hidden onclick="limparBuscaLetras({ focar: true })">×</button>
+          </div>
         </div>
         <!-- Barra de ações em lote: só existe enquanto o modo de seleção estiver ativo.
              Fica entre a busca e a lista porque é ali que o olho já está quando se marca. -->

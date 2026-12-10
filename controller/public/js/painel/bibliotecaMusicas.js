@@ -139,12 +139,15 @@ export function garantirBuscaLocalEditavel() {
 
 /* ── Limpeza da busca (vale para os dois modos e todas as fontes) ─────────── */
 
-/** O «x» dentro do campo só aparece havendo texto. */
+/** Sem texto no campo: o «x» some e a lupa (buscar) fica desabilitada. */
 function atualizarBotaoLimparBuscaLetras() {
   const inp = document.getElementById('busca');
-  const btn = document.getElementById('busca-limpar');
-  if (!inp || !btn) return;
-  btn.hidden = !String(inp.value || '').trim();
+  if (!inp) return;
+  const vazio = !String(inp.value || '').trim();
+  const limpar = document.getElementById('busca-limpar');
+  if (limpar) limpar.hidden = vazio;
+  const buscar = document.getElementById('busca-buscar');
+  if (buscar) buscar.disabled = vazio;
 }
 
 /** Zera só os resultados exibidos (cache + lista + contagem), preservando o texto. */

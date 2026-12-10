@@ -34,9 +34,6 @@ html.dark .home-song-actions .btn.ativo { color: var(--accent); }
 .home-layout-v2 :is(.home-song-heading, .home-versions-row) .btn-ico { display: inline-flex; width: 16px; height: 16px; flex: none; }
 .home-layout-v2 .home-search .banco-busca-local-wrap { margin: 0; flex: none; }
 .home-layout-v2 .home-search .search-box { height: 40px; min-height: 40px; box-sizing: border-box; }
-/* «x» dentro do campo único de busca: só reserva espaço quando aparece. */
-.home-layout-v2 .home-search #busca-limpar { right: 8px; }
-.home-layout-v2 .home-search #banco-busca-local-wrap:has(#busca-limpar:not([hidden])) #busca.search-box { padding-right: 34px; }
 .home-layout-v2 #banco-painel-conteudo { gap: 16px; padding-bottom: 0; }
 .home-layout-v2 #banco-secao-internet { flex: 1; min-height: 0; padding-top: 0; padding-bottom: 0; }
 .home-layout-v2 #banco-secao-internet .lista-internet { flex: 1; min-height: 0; max-height: none; }

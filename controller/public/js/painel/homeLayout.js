@@ -60,11 +60,14 @@ export function montarHomeLayout(actions) {
   search.append($('banco-busca-local-wrap'), document.querySelector('.banco-filtros-checks'));
   const busca = $('busca');
   const isOnline = () => banco.dataset.buscaModo === 'online';
+  // Enter e a lupa dentro do campo fazem a mesma busca do modo atual.
+  const buscar = () => { if (isOnline()) actions.buscarOnline(); else actions.filtrar(); };
   busca.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     e.preventDefault(); e.stopPropagation();
-    if (isOnline()) actions.buscarOnline(); else actions.filtrar();
+    buscar();
   });
+  $('busca-buscar').addEventListener('click', buscar);
   $('sidebar-title-internet').classList.add('sr-only');
   const empty = element('p', 'home-online-empty', $('banco-secao-internet'));
   empty.textContent = 'Digite o termo e pressione Enter para ver os resultados online.';

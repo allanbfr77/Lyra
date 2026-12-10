@@ -180,6 +180,16 @@ async function run() {
   await js(`document.getElementById('home-busca-online').click();document.getElementById('home-busca-biblioteca').click();`);
   await check('campo único: alternar o toggle não limpa o campo',`document.getElementById('busca').value==='Teste'`);
   await js(digitarBusca(''));
+  // Lupa dentro do campo: mesma busca do Enter, desabilitada com o campo vazio.
+  await check('lupa: desabilitada com o campo vazio, sem lupa decorativa, alvos de 32 px e ordem lupa → ×',`(()=>{const b=document.getElementById('busca-buscar');const r=b.getBoundingClientRect();return b.disabled && b.getAttribute('aria-label')==='Buscar' && !document.querySelector('#banco-busca-local-wrap .bib-busca-lupa') && r.width>=32 && r.height>=32 && b.nextElementSibling===document.getElementById('busca-limpar')})()`);
+  await js(digitarBusca('Teste'));
+  await check('lupa: habilitada com texto e o texto não fica sob os ícones',`(()=>{const i=document.getElementById('busca');const b=document.getElementById('busca-buscar');const l=document.getElementById('busca-limpar');const pr=parseFloat(getComputedStyle(i).paddingRight);const ir=i.getBoundingClientRect();return !b.disabled && !l.hidden && ir.right-pr<=b.getBoundingClientRect().left && parseFloat(getComputedStyle(i).paddingLeft)<=12})()`);
+  await js(`window.__requests.length=0;document.getElementById('home-busca-online').click();document.getElementById('busca-buscar').click();`);
+  await pause();
+  await check('lupa no Online faz a mesma busca do Enter, com os filtros',`__requests.some(r=>r.path==='/api/letras/buscar' && r.search.includes('q=Teste') && r.search.includes('titulo=1'))`);
+  await js(`document.getElementById('home-busca-biblioteca').click();`);
+  await js(digitarBusca(''));
+  await check('lupa: volta a desabilitar ao esvaziar',`document.getElementById('busca-buscar').disabled && document.getElementById('busca-limpar').hidden`);
   await js(`document.getElementById('busca').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));`);
   await check('Enter biblioteca não navega slides',`__homeTest.state().index===0`);
   await js(`document.getElementById('btn-editar-letra').click()`); await pause();
