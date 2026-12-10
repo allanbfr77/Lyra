@@ -259,6 +259,17 @@ async function run() {
   await js(`document.getElementById('btn-apagar-copia-versao').click()`);await pause();
   await check('apagar versão mantém confirmação',`!document.getElementById('app-dialog-overlay').hidden && !__requests.some(r=>r.method==='DELETE')`);
   await js(`document.getElementById('app-dialog-cancel').click();__songs[1].estrofes=structuredClone(__songs[0].estrofes);__homeTest.seed()`);await pause();
+  // Lixeira sempre no menu: desabilitada na versão original, sem nada se deslocar ao trocar de versão.
+  const posMenu = "JSON.stringify([...document.querySelectorAll('.home-view-tools .btn, .home-view-tools button')].filter(b=>b.offsetParent).map(b=>{const r=b.getBoundingClientRect();return [b.id||b.className,Math.round(r.left),Math.round(r.top),Math.round(r.width)]}))";
+  await check('lixeira: na Cópia/Original continua visível e desabilitada',`(()=>{const b=document.getElementById('btn-apagar-copia-versao');window.__requests.length=0;b.click();return __homeTest.state().id===2 && !!b.offsetParent && b.disabled && document.getElementById('app-dialog-overlay').hidden && !__requests.some(r=>r.method==='DELETE')})()`);
+  const posCopiaPadrao = await js(posMenu);
+  await js(`document.querySelector('[data-versao-id="3"]').click()`);await pause(250);
+  await check('lixeira: ativa numa versão editada',`(()=>{const b=document.getElementById('btn-apagar-copia-versao');return __homeTest.state().id===3 && !!b.offsetParent && !b.disabled})()`);
+  const posEditada = await js(posMenu);
+  await js(`__homeTest.versaoBase.aplicar(structuredClone(__songs[0]),1,null)`);await pause(200);
+  await check('lixeira: na versão original continua visível, desabilitada e sem ação',`(()=>{const b=document.getElementById('btn-apagar-copia-versao');window.__requests.length=0;b.click();return __homeTest.state().id===1 && !!b.offsetParent && b.disabled && getComputedStyle(b).cursor==='not-allowed' && parseFloat(getComputedStyle(b).opacity)<1 && document.getElementById('app-dialog-overlay').hidden && !__requests.some(r=>r.method==='DELETE')})()`);
+  await check('lixeira: trocar original ↔ Cópia/Original ↔ editada não desloca nenhum item do menu',`${posMenu}===${JSON.stringify(posEditada)} && ${JSON.stringify(posCopiaPadrao)}===${JSON.stringify(posEditada)}`);
+  await js(`__homeTest.seed()`);await pause();
   await js(`document.getElementById('home-novo-slide').click()`); await pause();
   await check('Novo slide usa edição existente',`__homeTest.state().editing && __homeTest.state().slides.length===8 && document.querySelectorAll('.estrofe-slide-ta').length===8`);
   await js('(async()=>{await __homeTest.seed();document.getElementById("btn-toggle-playlist-preview").click()})()');

@@ -3,7 +3,7 @@
  * letras, adicionar à playlist e renomear versão. Movido verbatim do núcleo (`controllerAppCore.js`); o que
  * o núcleo ainda possui entra por `registrarDependenciasToolbarEdicaoHome`.
  */
-import { ERRO_ROTULO_DUPLICADO_API, concluirRenomearVersaoServidor, nomeVersaoJaUsadoNaMusica, renderMusicaVersoesBar, versaoCopiaSelecionadaAtual } from './versoesMusica.js';
+import { ERRO_ROTULO_DUPLICADO_API, concluirRenomearVersaoServidor, nomeVersaoJaUsadoNaMusica, renderMusicaVersoesBar, versaoCopiaSelecionadaAtual, versaoSelecionadaPodeSerApagada } from './versoesMusica.js';
 import { alternarModoLetraCompletaCentral, atualizarToolbarModoLetraCompleta, confirmarProsseguirDescartandoEdicaoPendente, descartarEdicaoLetraCompletaSemSair, letraCompletaSujaVsSnapshot, temEdicaoMusicaNaoGravada } from './letraCompleta.js';
 import { appAlert, appConfirm } from './appDialog.js';
 import { atualizarCopiaLocal } from './copiasLocaisPainel.js';
@@ -103,8 +103,19 @@ export function atualizarToolbarModoEdicao() {
     btnEditarNome.disabled = !mostrarAcoesCopia || comp;
   }
   if (btnApagarCopia) {
-    btnApagarCopia.style.display = mostrarAcoesCopia ? '' : 'none';
-    btnApagarCopia.disabled = !mostrarAcoesCopia || comp;
+    /* Na Home a lixeira fica sempre no menu de visualização, para nada se deslocar
+       ao trocar de versão: na versão original (protegida) aparece desabilitada. */
+    const naHome = !!estadoPainel.homeLayout;
+    const podeApagar = versaoSelecionadaPodeSerApagada(copiaSel);
+    btnApagarCopia.style.display = mostrarAcoesCopia || naHome ? '' : 'none';
+    btnApagarCopia.disabled = !podeApagar || comp;
+    if (naHome) {
+      btnApagarCopia.title = podeApagar
+        ? 'Excluir versão'
+        : mostrarAcoesCopia
+          ? 'A versão Cópia/Original não pode ser excluída'
+          : 'A versão original não pode ser excluída';
+    }
   }
   const sep1 = document.getElementById('toolbar-sep-1');
   if (sep1) sep1.style.display = mostrarAcoesCopia ? '' : 'none';

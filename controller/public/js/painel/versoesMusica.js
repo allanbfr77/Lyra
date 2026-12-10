@@ -16,7 +16,7 @@ import { atualizarSomenteAtivoFaixaSlides } from './slidesGrelhaPainel.js';
 import { atualizarTextoPainelLetraCompleta, estrofesArraysIguaisParaEdicao, splitTextoLetraCompletaEmEstrofes, temEdicaoMusicaNaoGravada } from './letraCompleta.js';
 import { atualizarToolbarModoEdicao, marcacaoEstrofeEditor } from './toolbarEdicaoHome.js';
 import { ehModoSlidesOperador } from './modosUi.js';
-import { formatarRotuloVersaoExibicao, rotuloVersaoMaiusculo } from './playlistLinhaUi.js';
+import { ehRotuloCopiaPadrao, formatarRotuloVersaoExibicao, rotuloVersaoMaiusculo } from './playlistLinhaUi.js';
 import { getControllerApiBase } from './servidorAlvo.js';
 import { renderPlaylist } from './playlistLista.js';
 import { renderSlidesStrip } from './slidesStrip.js';
@@ -103,10 +103,19 @@ export function editarNomeVersaoSelecionada() {
   else void iniciarRenomearVersaoServidor(c.rootId, c.id, c.rotulo);
 }
 
+/**
+ * A versão selecionada pode ir para a lixeira? Não o Original nem a Cópia padrão
+ * («Cópia/Original»), que o representa — as duas ficam protegidas.
+ */
+export function versaoSelecionadaPodeSerApagada(c = versaoCopiaSelecionadaAtual()) {
+  if (!c) return false;
+  return !(c.tipo === 'servidor' && ehRotuloCopiaPadrao(c.rotulo));
+}
+
 /** Apagar cópia (menu inferior): remove a cópia selecionada — servidor ou local. */
 export function apagarCopiaVersaoSelecionada() {
   const c = versaoCopiaSelecionadaAtual();
-  if (!c) return;
+  if (!versaoSelecionadaPodeSerApagada(c)) return;
   if (c.tipo === 'local') void confirmarRemoverVersaoLocal(c.rootId, c.id);
   else void confirmarRemoverVersaoServidor(c.rootId, c.id);
 }
