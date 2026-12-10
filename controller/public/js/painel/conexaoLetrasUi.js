@@ -6,7 +6,7 @@
 import { LS_BANCO_SQLITE_LISTA_ABERTA } from '../modules/chavesArmazenamentoLocal.js';
 import { emModoProjecaoLocal } from './projecaoLocalObs.js';
 import { estadoPainel } from './estadoPainel.js';
-import { normalizarFonteLetrasSite, placeholderBuscaLetrasPorFonte } from '../modules/fonteLetrasSite.js';
+import { normalizarFonteLetrasSite } from '../modules/fonteLetrasSite.js';
 import { socketPainel } from './eventosProjecao.js';
 
 /**
@@ -47,12 +47,6 @@ export function getLetrasSiteFonteAtual() {
   const sel = document.getElementById('banco-fonte-select');
   if (sel?.value) return normalizarFonteLetrasSite(sel.value);
   return normalizarFonteLetrasSite(estadoPainel.letrasSiteFonte);
-}
-
-export function aplicarPlaceholderBuscaLetras() {
-  const inp = document.getElementById('busca-letras-q');
-  if (!inp) return;
-  inp.placeholder = placeholderBuscaLetrasPorFonte(getLetrasSiteFonteAtual());
 }
 
 export function atualizarUiToggleListaBancoSqlite() {

@@ -4687,12 +4687,6 @@ body.app-mod-slides .preview-stack-item--destaque-solo {
   gap: 8px;
 }
 
-.busca-letras-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 /**
  * O scroll do painel esquerdo vive na lista do SQLite, não aqui: com o
  * `overflow-y: auto` neste contentor, a busca, os filtros e o botão de nova
@@ -4748,10 +4742,6 @@ body.app-mod-slides .preview-stack-item--destaque-solo {
   border-top: 1px solid var(--border);
   padding-top: 12px;
   margin-top: 2px;
-}
-
-.banco-secao-internet .busca-letras-panel {
-  gap: 10px;
 }
 
 /* Ocupa o espaço restante do painel; só a lista lá dentro é que rola. */
@@ -4814,20 +4804,8 @@ body.app-mod-slides .preview-stack-item--destaque-solo {
   margin: 0;
 }
 
-.busca-letras-row2 {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-/* «Buscar» (barra de pesquisa) e «Ver letra» (linha de resultado) ficam a
-   poucos pixels um do outro na vertical e são o mesmo tipo de acção. Antes
-   divergiam por acidente: o `align-items: stretch` da barra esticava o
-   «Buscar» à altura do campo, enquanto o «Ver letra» ficava na altura
-   natural de um `.btn.sm` — dois botões primários com alturas diferentes na
-   mesma coluna. Agora partilham altura, largura mínima e centragem, e o
-   recuo comum das listas põe as arestas direitas na mesma vertical. */
-.busca-letras-row2 .btn.sm.primary,
+/* «Ver letra» (linha de resultado): altura, largura mínima e centragem fixas,
+   para não depender do contentor da linha. */
 .btn-import-letras {
   height: var(--banco-btn-h);
   min-width: var(--banco-btn-min-w);
@@ -4839,26 +4817,6 @@ body.app-mod-slides .preview-stack-item--destaque-solo {
   flex-shrink: 0;
 }
 
-.busca-letras-row2 .search-box { flex: 1; min-width: 0; }
-
-/* Campo de busca com botão «x» embutido (limpa texto + resultados). */
-.busca-letras-row2 .search-box-limpavel {
-  position: relative;
-  display: flex;
-  flex: 1;
-  min-width: 0;
-}
-.search-box-limpavel .search-box {
-  font-size: var(--fs-500);
-  /* Mesma altura do «Buscar» ao lado: sem isto, campo e botão só coincidiam
-     por acaso, através do `stretch` que foi removido acima. */
-  height: var(--banco-btn-h);
-}
-/* Só reserva espaço ao «x» quando ele está visível — senão o placeholder
-   mais longo («Buscar no banco online…») morria cortado à direita. */
-.search-box-limpavel:has(.search-box-limpar:not([hidden])) .search-box {
-  padding-right: 26px;
-}
 .search-box-limpar {
   position: absolute;
   right: 5px;

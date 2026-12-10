@@ -34,17 +34,9 @@ html.dark .home-song-actions .btn.ativo { color: var(--accent); }
 .home-layout-v2 :is(.home-song-heading, .home-versions-row) .btn-ico { display: inline-flex; width: 16px; height: 16px; flex: none; }
 .home-layout-v2 .home-search .banco-busca-local-wrap { margin: 0; flex: none; }
 .home-layout-v2 .home-search .search-box { height: 40px; min-height: 40px; box-sizing: border-box; }
-.home-layout-v2 .home-search .busca-letras-row2 { position: relative; gap: 0; }
-.home-layout-v2 .home-search .search-box-limpavel { flex: 1; position: relative; }
-/* Campo online com o mesmo visual do campo da Biblioteca; a busca dispara com Enter. */
-.home-layout-v2 .home-search #busca-letras-q.search-box {
-  background: var(--bib-busca-bg); border-color: transparent; border-radius: 6px;
-  padding: 7px 34px 7px 31px; font-size: var(--fs-500);
-}
-.home-layout-v2 .home-search #busca-letras-q.search-box:focus { border-color: var(--bib-ouro); }
-.home-layout-v2 .home-search .search-box-limpavel > .bib-busca-lupa { z-index: 1; }
-.home-layout-v2 .home-search #busca-letras-limpar { right: 8px; }
-.home-layout-v2 .home-search .busca-letras-row2 > .btn { display: none; }
+/* «x» dentro do campo único de busca: só reserva espaço quando aparece. */
+.home-layout-v2 .home-search #busca-limpar { right: 8px; }
+.home-layout-v2 .home-search #banco-busca-local-wrap:has(#busca-limpar:not([hidden])) #busca.search-box { padding-right: 34px; }
 .home-layout-v2 #banco-painel-conteudo { gap: 16px; padding-bottom: 0; }
 .home-layout-v2 #banco-secao-internet { flex: 1; min-height: 0; padding-top: 0; padding-bottom: 0; }
 .home-layout-v2 #banco-secao-internet .lista-internet { flex: 1; min-height: 0; max-height: none; }

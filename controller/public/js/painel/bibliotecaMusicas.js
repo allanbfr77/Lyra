@@ -24,7 +24,7 @@ import { getPlaylist } from './playlistServidor.js';
 import { renderItensLyraSelectDropdown, setupLyraSelectDropdownWrap } from './temasPlaylistUi.js';
 import { selecionarMusicaDoBanco } from './projecaoMusica.js';
 import { solicitarRemoverMusicaDoBancoServidor, solicitarRemoverMusicasDoBancoServidorEmLote } from './removerMusicaBanco.js';
-import { aplicarPlaceholderBuscaLetras, atualizarUiToggleListaBancoSqlite, getLetrasSiteFonteAtual } from './conexaoLetrasUi.js';
+import { atualizarUiToggleListaBancoSqlite, getLetrasSiteFonteAtual } from './conexaoLetrasUi.js';
 import { splitTextoEmEstrofesPorLinhaVaziaStrict } from './splitEstrofes.js';
 import { SVG_MENU_EDITAR, SVG_MENU_EXCLUIR, SVG_MENU_INSERIR } from './playlistMenus.js';
 
@@ -100,7 +100,6 @@ export function initBancoPainelFromStorage() {
     valorAtual: 'lyra-online',
     aoSelecionar: () => onBancoFonteChange(),
   });
-  aplicarPlaceholderBuscaLetras();
 
   const ft = localStorage.getItem(LS_FILTRO_TITULO);
   if (ft !== null) document.getElementById('filtro-busca-titulo').checked = ft === '1';
@@ -117,14 +116,18 @@ export function initBancoPainelFromStorage() {
 export function onBancoFonteChange() {
   const sel = document.getElementById('banco-fonte-select');
   estadoPainel.letrasSiteFonte = normalizarFonteLetrasSite(sel?.value);
-  aplicarPlaceholderBuscaLetras();
-  garantirBuscaLetrasEditavel();
+  garantirBuscaLocalEditavel();
   cancelarBuscaLetrasEmVoo();
   limparResultadosBuscaLetras();
   atualizarBotaoLimparBuscaLetras();
-  setTimeout(() => document.getElementById('busca-letras-q')?.focus(), 0);
+  setTimeout(() => document.getElementById('busca')?.focus(), 0);
 }
 
+/**
+ * `#busca` é o único campo de busca: a Biblioteca filtra com ele (`filtrar`) e o
+ * Online busca com ele (`buscarLetrasExterno`). O toggle só troca o que aparece
+ * por baixo — o texto fica.
+ */
 export function garantirBuscaLocalEditavel() {
   const busca = document.getElementById('busca');
   if (!busca) return;
@@ -134,20 +137,12 @@ export function garantirBuscaLocalEditavel() {
   busca.removeAttribute('disabled');
 }
 
-export function garantirBuscaLetrasEditavel() {
-  const busca = document.getElementById('busca-letras-q');
-  if (!busca) return;
-  busca.disabled = false;
-  busca.readOnly = false;
-  busca.removeAttribute('disabled');
-}
-
-/* ── Limpeza da busca de letras (vale para todas as fontes) ───────────────── */
+/* ── Limpeza da busca (vale para os dois modos e todas as fontes) ─────────── */
 
 /** O «x» dentro do campo só aparece havendo texto. */
 function atualizarBotaoLimparBuscaLetras() {
-  const inp = document.getElementById('busca-letras-q');
-  const btn = document.getElementById('busca-letras-limpar');
+  const inp = document.getElementById('busca');
+  const btn = document.getElementById('busca-limpar');
   if (!inp || !btn) return;
   btn.hidden = !String(inp.value || '').trim();
 }
@@ -160,10 +155,12 @@ function limparResultadosBuscaLetras() {
 
 /** Limpa campo e resultados de uma vez: botão «x» e fim de uma importação. */
 export function limparBuscaLetras({ focar = false } = {}) {
-  const inp = document.getElementById('busca-letras-q');
+  const inp = document.getElementById('busca');
   if (inp) inp.value = '';
   atualizarBotaoLimparBuscaLetras();
   limparResultadosBuscaLetras();
+  /* O campo é o mesmo da Biblioteca: sem texto, ela volta a mostrar tudo. */
+  filtrar();
   if (focar && inp) {
     try {
       inp.focus();
@@ -187,7 +184,7 @@ function cancelarBuscaLetrasEmVoo() {
 
 export function onBuscaLetrasInput() {
   atualizarBotaoLimparBuscaLetras();
-  const inp = document.getElementById('busca-letras-q');
+  const inp = document.getElementById('busca');
   if (inp && !String(inp.value || '').trim()) {
     cancelarBuscaLetrasEmVoo();
     limparResultadosBuscaLetras();
@@ -601,8 +598,7 @@ function bibAdicionarLinha(linha) {
 function bibLimparBusca() {
   const busca = document.getElementById('busca');
   if (!busca || !busca.value) return false;
-  busca.value = '';
-  filtrar();
+  limparBuscaLetras();
   return true;
 }
 
@@ -675,6 +671,7 @@ function bibTeclasLista(ev) {
     busca.focus();
     busca.value += ev.key;
     filtrar();
+    onBuscaLetrasInput();
   }
 }
 
@@ -1774,7 +1771,7 @@ async function aplicarFiltroBiblioteca(geracao) {
 }
 
 export async function buscarLetrasExterno() {
-  const q = document.getElementById('busca-letras-q').value.trim();
+  const q = document.getElementById('busca').value.trim();
   const titulo = document.getElementById('filtro-busca-titulo').checked;
   const artista = document.getElementById('filtro-busca-artista').checked;
   const letra = document.getElementById('filtro-busca-letra').checked;

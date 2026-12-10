@@ -56,21 +56,15 @@ export function montarHomeLayout(actions) {
     if (alvo.getAttribute('aria-pressed') !== 'true') alvo.click();
     alvo.focus();
   });
-  search.append($('banco-busca-local-wrap'), $('busca-letras-panel'), document.querySelector('.banco-filtros-checks'));
-  $('busca').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); actions.filtrar(); }
+  // Um só campo (#busca) para os dois modos: o toggle não toca no texto, só decide o que o Enter faz.
+  search.append($('banco-busca-local-wrap'), document.querySelector('.banco-filtros-checks'));
+  const busca = $('busca');
+  const isOnline = () => banco.dataset.buscaModo === 'online';
+  busca.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault(); e.stopPropagation();
+    if (isOnline()) actions.buscarOnline(); else actions.filtrar();
   });
-  $('busca-letras-q').setAttribute('aria-label', 'Buscar na fonte selecionada');
-  // Mesma lupa do campo da Biblioteca, para os dois campos terem o mesmo aspecto.
-  const lupa = document.querySelector('#banco-busca-local-wrap .bib-busca-lupa')?.cloneNode(true);
-  if (lupa) document.querySelector('#busca-letras-panel .search-box-limpavel')?.prepend(lupa);
-  const onlineInput = $('busca-letras-q');
-  const syncPlaceholder = () => {
-    // A fonte continua identificada no seletor; o agrupamento tem um rótulo estável.
-    if (onlineInput.placeholder !== 'Buscar online...') onlineInput.placeholder = 'Buscar online...';
-  };
-  new MutationObserver(syncPlaceholder).observe(onlineInput, { attributes: true, attributeFilter: ['placeholder'] });
-  syncPlaceholder();
   $('sidebar-title-internet').classList.add('sr-only');
   const empty = element('p', 'home-online-empty', $('banco-secao-internet'));
   empty.textContent = 'Digite o termo e pressione Enter para ver os resultados online.';
@@ -84,12 +78,13 @@ export function montarHomeLayout(actions) {
     banco.dataset.buscaModo = on ? 'online' : 'biblioteca';
     $('banco-secao-internet').hidden = !on;
     $('banco-secao-sqlite').hidden = on;
-    $('banco-busca-local-wrap').hidden = on;
-    $('busca-letras-panel').hidden = !on;
+    // A fonte continua identificada no seletor; o campo só diz em que modo está.
+    busca.placeholder = on ? 'Buscar online...' : 'Buscar música ou letra';
+    busca.setAttribute('aria-label', on ? 'Buscar online na fonte selecionada' : 'Buscar música ou letra na biblioteca');
     local.setAttribute('aria-pressed', String(!on));
     online.setAttribute('aria-pressed', String(on));
     placePill();
-    // Sem limpar, copiar termos, refazer requisições ou reconstruir resultados.
+    // Sem limpar o campo, refazer requisições ou reconstruir resultados.
   }
   mode(false);
 

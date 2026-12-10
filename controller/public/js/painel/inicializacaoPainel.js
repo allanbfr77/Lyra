@@ -19,7 +19,7 @@ import { atualizarToolbarModoEdicao, renomearVersaoSelecionadaComNome } from './
 import { carregarAvisoCard6CfgDoStorage } from './conteudoUnificadoAviso.js';
 import { carregarEstadoModoApresentacaoDoStorage, encerrarModoApresentacaoNoTelao, gravarEstadoModoApresentacaoNoStorageAgora } from './estadoApresentacao.js';
 import { configurarAcoesRapidasSlides } from './acoesRapidasSlides.js';
-import { carregarMusicas, configurarBarraSelecaoBiblioteca, configurarFiltroOrigemBiblioteca, configurarModalNovaMusicaManual, configurarNavegadorAlfabeticoBiblioteca, filtrar, garantirBuscaLetrasEditavel, garantirBuscaLocalEditavel, initBancoPainelFromStorage } from './bibliotecaMusicas.js';
+import { buscarLetrasExterno, carregarMusicas, configurarBarraSelecaoBiblioteca, configurarFiltroOrigemBiblioteca, configurarModalNovaMusicaManual, configurarNavegadorAlfabeticoBiblioteca, filtrar, garantirBuscaLocalEditavel, initBancoPainelFromStorage } from './bibliotecaMusicas.js';
 import { carregarRotasPorModoDoStorage, hostChaveMonitores, modoComMemoriaMonitorAtual, normalizarRota, rotaDesativada, sincronizarCheckboxLembrarMonitor } from './rotasMonitores.js';
 import { carregarRoteamentoTelasDoServidor } from './roteamentoTelas.js';
 import { configurarAcoesPlaylist, configurarMenuMomentoPlaylist, configurarModalSyncPlaylist, configurarSeletorTemaPlaylist } from './playlistMenus.js';
@@ -315,7 +315,6 @@ export function iniciarPainel() {
   try {
     initBancoPainelFromStorage();
     garantirBuscaLocalEditavel();
-    garantirBuscaLetrasEditavel();
     carregarRotasPorModoDoStorage();
     estadoPainel.playlists = loadPlaylists();
     estadoPainel.cultosManuaisCache = loadCultosManuais();
@@ -421,6 +420,7 @@ export function iniciarPainel() {
   });
   estadoPainel.homeLayout = montarHomeLayout({
     filtrar,
+    buscarOnline: buscarLetrasExterno,
     atualizar: atualizarToolbarModoEdicao,
     renderPreview: atualizarPreviewPlaylistCentral,
     cartoes: async () => {
@@ -490,10 +490,6 @@ export function iniciarPainel() {
   document.getElementById('banco-busca-local-wrap')?.addEventListener('click', () => {
     garantirBuscaLocalEditavel();
     document.getElementById('busca')?.focus();
-  });
-  document.getElementById('busca-letras-panel')?.addEventListener('click', () => {
-    garantirBuscaLetrasEditavel();
-    document.getElementById('busca-letras-q')?.focus();
   });
   document.getElementById('apresentacao-add-menu-input')?.addEventListener('change', (e) => {
     const files = e?.target?.files;

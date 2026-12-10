@@ -246,15 +246,6 @@
           <label><input type="checkbox" id="filtro-busca-artista" checked onchange="onFiltroBuscaChange()"> Artista</label>
           <label><input type="checkbox" id="filtro-busca-letra" onchange="onFiltroBuscaChange()"> Letra (trecho)</label>
         </div>
-        <div class="busca-letras-panel" id="busca-letras-panel">
-          <div class="busca-letras-row2">
-            <div class="search-box-limpavel">
-              <input type="text" class="search-box" id="busca-letras-q" placeholder="Buscar no Cifra Club…" oninput="onBuscaLetrasInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();buscarLetrasExterno();}">
-              <button type="button" class="search-box-limpar" id="busca-letras-limpar" title="Limpar busca" aria-label="Limpar busca" hidden onclick="limparBuscaLetras({ focar: true })">×</button>
-            </div>
-            <button type="button" class="btn sm primary" onclick="buscarLetrasExterno()">Buscar</button>
-          </div>
-        </div>
         <div class="lista-internet-contagem" id="lista-internet-contagem" role="status" aria-live="polite" hidden></div>
         <div class="lista-internet" id="lista-internet" role="list"></div>
         <div class="banco-nova-manual-wrap" id="banco-nova-manual-wrap">
@@ -274,7 +265,9 @@
         <div class="banco-busca-local-wrap" id="banco-busca-local-wrap">
           <svg class="bib-busca-lupa" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
           <label class="sr-only" for="busca">Buscar música ou letra na biblioteca</label>
-          <input type="text" class="search-box" id="busca" placeholder="Buscar música ou letra" autocomplete="off" oninput="filtrar()">
+          <!-- Campo único da Biblioteca e do Online: o texto não muda com o toggle; cada modo busca com ele. -->
+          <input type="text" class="search-box" id="busca" placeholder="Buscar música ou letra" autocomplete="off" oninput="filtrar();onBuscaLetrasInput()">
+          <button type="button" class="search-box-limpar" id="busca-limpar" title="Limpar busca" aria-label="Limpar busca" hidden onclick="limparBuscaLetras({ focar: true })">×</button>
         </div>
         <!-- Barra de ações em lote: só existe enquanto o modo de seleção estiver ativo.
              Fica entre a busca e a lista porque é ali que o olho já está quando se marca. -->
