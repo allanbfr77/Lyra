@@ -294,12 +294,12 @@
           <div class="lista-sqlite" id="lista" role="listbox" aria-multiselectable="true" aria-label="Biblioteca de músicas"></div>
           <div class="bib-nav-alfabeto" id="bib-nav-alfabeto"></div>
         </div>
-        <div class="bib-origem-legenda" id="bib-origem-legenda" aria-label="Legenda das origens de importação">
-          <span class="bib-origem-legenda-item"><span class="bib-origem bib-origem--legenda bib-origem--hlyrcs" aria-hidden="true"></span><span>HLYRCS</span></span>
-          <span class="bib-origem-legenda-item"><span class="bib-origem bib-origem--legenda bib-origem--lyra" aria-hidden="true"></span><span>LYRA</span></span>
-          <span class="bib-origem-legenda-item"><span class="bib-origem bib-origem--legenda bib-origem--cifra" aria-hidden="true"></span><span>CIFRA CLUB</span></span>
-          <span class="bib-origem-legenda-item"><span class="bib-origem bib-origem--legenda bib-origem--letras" aria-hidden="true"></span><span>LETRAS.MUS</span></span>
-          <span class="bib-origem-legenda-item"><span class="bib-origem bib-origem--legenda bib-origem--manual" aria-hidden="true"></span><span>MANUAL</span></span>
+        <div class="bib-origem-legenda" id="bib-origem-legenda" role="group" aria-label="Filtrar a biblioteca por origem de importação">
+          <button type="button" class="bib-origem-legenda-item" data-origem="banco-local" aria-pressed="false"><span class="bib-origem bib-origem--legenda bib-origem--hlyrcs" aria-hidden="true"></span><span>HLYRCS</span></button>
+          <button type="button" class="bib-origem-legenda-item" data-origem="lyra-online" aria-pressed="false"><span class="bib-origem bib-origem--legenda bib-origem--lyra" aria-hidden="true"></span><span>LYRA</span></button>
+          <button type="button" class="bib-origem-legenda-item" data-origem="cifraclub" aria-pressed="false"><span class="bib-origem bib-origem--legenda bib-origem--cifra" aria-hidden="true"></span><span>CIFRA CLUB</span></button>
+          <button type="button" class="bib-origem-legenda-item" data-origem="letras-mus-br" aria-pressed="false"><span class="bib-origem bib-origem--legenda bib-origem--letras" aria-hidden="true"></span><span>LETRAS.MUS</span></button>
+          <button type="button" class="bib-origem-legenda-item" data-origem="manual" aria-pressed="false"><span class="bib-origem bib-origem--legenda bib-origem--manual" aria-hidden="true"></span><span>MANUAL</span></button>
         </div>
       </section>
     </div>

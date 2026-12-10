@@ -19,7 +19,7 @@ import { atualizarToolbarModoEdicao, renomearVersaoSelecionadaComNome } from './
 import { carregarAvisoCard6CfgDoStorage } from './conteudoUnificadoAviso.js';
 import { carregarEstadoModoApresentacaoDoStorage, encerrarModoApresentacaoNoTelao, gravarEstadoModoApresentacaoNoStorageAgora } from './estadoApresentacao.js';
 import { configurarAcoesRapidasSlides } from './acoesRapidasSlides.js';
-import { carregarMusicas, configurarBarraSelecaoBiblioteca, configurarModalNovaMusicaManual, configurarNavegadorAlfabeticoBiblioteca, filtrar, garantirBuscaLetrasEditavel, garantirBuscaLocalEditavel, initBancoPainelFromStorage } from './bibliotecaMusicas.js';
+import { carregarMusicas, configurarBarraSelecaoBiblioteca, configurarFiltroOrigemBiblioteca, configurarModalNovaMusicaManual, configurarNavegadorAlfabeticoBiblioteca, filtrar, garantirBuscaLetrasEditavel, garantirBuscaLocalEditavel, initBancoPainelFromStorage } from './bibliotecaMusicas.js';
 import { carregarRotasPorModoDoStorage, hostChaveMonitores, modoComMemoriaMonitorAtual, normalizarRota, rotaDesativada, sincronizarCheckboxLembrarMonitor } from './rotasMonitores.js';
 import { carregarRoteamentoTelasDoServidor } from './roteamentoTelas.js';
 import { configurarAcoesPlaylist, configurarMenuMomentoPlaylist, configurarModalSyncPlaylist, configurarSeletorTemaPlaylist } from './playlistMenus.js';
@@ -480,6 +480,7 @@ export function iniciarPainel() {
   configurarModalExcluirMusica();
   configurarBarraSelecaoBiblioteca();
   configurarNavegadorAlfabeticoBiblioteca();
+  configurarFiltroOrigemBiblioteca();
   configurarModalSyncPlaylist();
   configurarModalNovaMusicaManual();
   configurarAcoesRapidasSlides();

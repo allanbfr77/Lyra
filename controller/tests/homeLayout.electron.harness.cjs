@@ -673,7 +673,7 @@ async function run() {
   for (let i = 0; i < 40 && await js("document.body.classList.contains('app-mod-biblia')"); i++) await pause(100);
   await check('Bíblia: o botão do cabeçalho sai do modo e restaura o título',`!document.body.classList.contains('app-mod-biblia') && document.title==='Lyra — Controlador' && document.getElementById('btn-modo-biblia').getAttribute('aria-pressed')==='false'`);
   // Biblioteca de músicas (painel/bibliotecaMusicas.js): lista, busca, seleção, alfabeto e «nova música manual»
-  await js("window.__bibFix=[{id:12,root_id:12,parent_id:null,titulo:'Bondade',artista:'João'},{id:11,root_id:11,parent_id:null,titulo:'Alegria',artista:'Maria'},{id:13,root_id:13,parent_id:null,titulo:'Cantarei',artista:'Maria'}];window.__requests.length=0;__homeTest.bibliotecaCarregar();void 0");
+  await js("window.__bibFix=[{id:12,root_id:12,parent_id:null,titulo:'Bondade',artista:'João',origem_importacao:'cifraclub'},{id:11,root_id:11,parent_id:null,titulo:'Alegria',artista:'Maria',origem_importacao:'lyra-songbank'},{id:13,root_id:13,parent_id:null,titulo:'Cantarei',artista:'Maria',origem_importacao:'manual'}];window.__requests.length=0;__homeTest.bibliotecaCarregar();void 0");
   await aguardar("document.querySelectorAll('#lista .item').length===3");
   await check('Biblioteca: carrega do servidor, conta o acervo e ordena por título',`document.getElementById('bib-total-contagem').textContent==='3 músicas' && [...document.querySelectorAll('#lista .item .titulo')].map(e=>e.textContent).join(',')==='Alegria,Bondade,Cantarei'`);
   const visiveis = "[...document.querySelectorAll('#lista .item:not([hidden]) .titulo')].map(e=>e.textContent).join(',')";
@@ -686,6 +686,25 @@ async function run() {
   await js("(()=>{const b=document.getElementById('busca');b.value='';b.dispatchEvent(new Event('input',{bubbles:true}))})()");
   await aguardar(`${visiveis}==='Alegria,Bondade,Cantarei'`);
   await check('Biblioteca: limpar a busca devolve todas as linhas',`${visiveis}==='Alegria,Bondade,Cantarei'`);
+  // Filtro por origem: as bolinhas da legenda do rodapé
+  const origemBtn = (o) => `document.querySelector('#bib-origem-legenda [data-origem="${o}"]')`;
+  const corBolinha = (o) => `getComputedStyle(${origemBtn(o)}.querySelector('.bib-origem')).backgroundColor`;
+  const corCifraOriginal = await js(corBolinha('cifraclub'));
+  await js(`${origemBtn('cifraclub')}.click()`);
+  await aguardar(`${visiveis}==='Bondade'`);
+  await check('Biblioteca: clicar numa bolinha de origem mostra só aquela origem',`${visiveis}==='Bondade' && ${origemBtn('cifraclub')}.getAttribute('aria-pressed')==='true'`);
+  await check('Biblioteca: a bolinha ativa mantém a cor e as demais ficam cinzas',`${corBolinha('cifraclub')}===${JSON.stringify(corCifraOriginal)} && ${corBolinha('manual')}!=='rgb(239, 68, 68)' && ${corBolinha('banco-local')}===${corBolinha('manual')}`);
+  await js(`${origemBtn('lyra-online')}.click()`);
+  await aguardar(`${visiveis}==='Alegria'`);
+  await check('Biblioteca: outra bolinha substitui o filtro (lyra-songbank conta como LYRA)',`${visiveis}==='Alegria' && ${origemBtn('cifraclub')}.getAttribute('aria-pressed')==='false'`);
+  await js(`${origemBtn('manual')}.click()`);
+  await js("(()=>{const b=document.getElementById('busca');b.value='maria';b.dispatchEvent(new Event('input',{bubbles:true}))})()");
+  await aguardar(`${visiveis}==='Cantarei'`);
+  await check('Biblioteca: o filtro de origem soma-se à busca',`${visiveis}==='Cantarei'`);
+  await js("(()=>{const b=document.getElementById('busca');b.value='';b.dispatchEvent(new Event('input',{bubbles:true}))})()");
+  await js(`${origemBtn('manual')}.click()`);
+  await aguardar(`${visiveis}==='Alegria,Bondade,Cantarei'`);
+  await check('Biblioteca: clicar de novo na bolinha ativa desliga o filtro',`${visiveis}==='Alegria,Bondade,Cantarei' && !document.getElementById('bib-origem-legenda').classList.contains('filtrando') && ${corBolinha('cifraclub')}===${JSON.stringify(corCifraOriginal)}`);
   await check('Biblioteca: o navegador alfabético lista as letras do acervo',`document.querySelectorAll('#bib-nav-alfabeto button, #bib-nav-alfabeto [data-letra]').length>=3`);
   await js("window.__requests.length=0;document.querySelectorAll('#lista .item')[1].click()");
   await aguardar("window.__requests.some(r=>r.path==='/api/musicas/12')");

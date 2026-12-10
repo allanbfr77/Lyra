@@ -880,6 +880,47 @@ function bibMetaOrigemImportacao(origem) {
   return BIB_ORIGEM_META[key] || null;
 }
 
+/* ── Filtro por origem: as bolinhas da legenda do rodapé são os botões ──
+   Uma origem de cada vez (chave de `BIB_ORIGEM_META`) ou nenhuma. Soma-se à busca
+   em `aplicarVisibilidadeBiblioteca`, que é por onde passa toda a visibilidade. */
+let bibFiltroOrigem = null;
+
+function bibPassaFiltroOrigem(m) {
+  if (!bibFiltroOrigem) return true;
+  return bibMetaOrigemImportacao(m?.origem_importacao) === BIB_ORIGEM_META[bibFiltroOrigem];
+}
+
+function bibFiltroOrigemPintarLegenda() {
+  const legenda = document.getElementById('bib-origem-legenda');
+  if (!legenda) return;
+  legenda.classList.toggle('filtrando', !!bibFiltroOrigem);
+  legenda.querySelectorAll('.bib-origem-legenda-item[data-origem]').forEach((btn) => {
+    const ativo = btn.dataset.origem === bibFiltroOrigem;
+    const meta = BIB_ORIGEM_META[btn.dataset.origem];
+    btn.classList.toggle('ativo', ativo);
+    btn.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+    if (meta) {
+      btn.title = ativo
+        ? `Mostrando só ${meta.legenda} — clique para mostrar todas`
+        : `Mostrar só músicas de ${meta.legenda}`;
+    }
+  });
+}
+
+export function configurarFiltroOrigemBiblioteca() {
+  const legenda = document.getElementById('bib-origem-legenda');
+  if (!legenda || legenda.dataset.filtroOrigemOk) return;
+  legenda.dataset.filtroOrigemOk = '1';
+  legenda.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('.bib-origem-legenda-item[data-origem]');
+    if (!btn || !BIB_ORIGEM_META[btn.dataset.origem]) return;
+    bibFiltroOrigem = bibFiltroOrigem === btn.dataset.origem ? null : btn.dataset.origem;
+    bibFiltroOrigemPintarLegenda();
+    filtrar();
+  });
+  bibFiltroOrigemPintarLegenda();
+}
+
 function bibCriarBolinhaOrigem(origem) {
   const meta = bibMetaOrigemImportacao(origem);
   if (!meta) return null;
@@ -1619,13 +1660,14 @@ function aplicarVisibilidadeBiblioteca(predicado, qAplicada) {
     let algum = false;
     grupo.querySelectorAll('.item').forEach((linha) => {
       const m = bibMusicaDaLinha(linha);
-      const show = !!(m && predicado(m, linha));
+      const show = !!(m && bibPassaFiltroOrigem(m) && predicado(m, linha));
       linha.hidden = !show;
       if (show) algum = true;
     });
     grupo.hidden = !algum;
   });
-  const q = qAplicada == null ? '' : String(qAplicada);
+  /* Trocar a origem também é mudar de filtro: volta ao topo como na busca. */
+  const q = `${qAplicada == null ? '' : String(qAplicada)}\u0000${bibFiltroOrigem || ''}`;
   if (q !== bibFiltroQAplicado) {
     el.scrollTop = 0;
     bibFiltroQAplicado = q;

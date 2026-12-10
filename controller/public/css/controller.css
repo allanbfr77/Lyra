@@ -5398,11 +5398,40 @@ body.app-mod-slides .preview-stack-item--destaque-solo {
 .banco-secao-sqlite .bib-origem-legenda[hidden] {
   display: none !important;
 }
+/* Cada item da legenda é também o botão do filtro por origem: sem cara de botão,
+   mesma tipografia do rodapé. Filtrando, só a origem escolhida mantém a cor. */
 .banco-secao-sqlite .bib-origem-legenda-item {
   display: inline-flex;
   align-items: center;
   gap: 3px;
   min-width: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  line-height: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  padding: 2px 3px;
+  margin: -2px -3px;
+  cursor: pointer;
+  transition: color 0.12s ease;
+}
+.banco-secao-sqlite .bib-origem-legenda-item:hover,
+.banco-secao-sqlite .bib-origem-legenda-item.ativo {
+  color: var(--text);
+}
+.banco-secao-sqlite .bib-origem-legenda-item:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--text) 55%, transparent);
+  outline-offset: 0;
+}
+.banco-secao-sqlite .bib-origem-legenda.filtrando .bib-origem-legenda-item:not(.ativo) .bib-origem {
+  background: color-mix(in srgb, var(--text) 30%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent);
+}
+.banco-secao-sqlite .bib-origem-legenda.filtrando .bib-origem-legenda-item:not(.ativo):not(:hover) {
+  color: color-mix(in srgb, var(--text) 30%, transparent);
 }
 .banco-secao-sqlite .bib-origem {
   flex: 0 0 auto;
