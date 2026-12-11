@@ -1,6 +1,6 @@
 {
   "name": "lyra-controller",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Controlador Lyra — PC operador",
   "main": "src/main.js",
   "scripts": {
@@ -98,7 +98,7 @@
       "releaseType": "release"
     },
     "releaseInfo": {
-      "releaseNotes": "Versão 2.4.0\n• Slides: as colunas laterais trocaram de lado. As prévias do TELÃO e da TV, com os botões de controle, ficam agora à esquerda, e a playlist à direita. A grade de slides continua no centro e tudo funciona como antes.\n• Aviso de atualização: mostra só as novidades da versão disponível, sem repetir as notas das versões anteriores."
+      "releaseNotes": "Versão 2.5.0\n• Biblioteca: clique numa bolinha de origem do rodapé para ver só as músicas daquela origem; clique de novo para limpar.\n• Busca: um só campo para Biblioteca e Online, que mantém o texto ao trocar de modo, com botão de buscar dentro da caixa.\n• Versões: salvar a versão original na Home pede o nome de uma versão nova e deixa a original intacta; as outras versões salvam direto.\n• Lixeira sempre visível no menu da Home, desabilitada na versão original e na Cópia/Original."
     }
   }
 }
