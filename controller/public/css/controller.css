@@ -5961,6 +5961,9 @@ body.app-mod-slides .slide-chip .slide-snippet {
 .slides-grid--selecionando .slide-chip:not(.slide-chip--preto) {
   position: relative;
 }
+.slides-grid--selecionando {
+  user-select: none;
+}
 .slides-grid--selecionando .slide-chip:not(.slide-chip--preto)::before {
   content: '';
   position: absolute;

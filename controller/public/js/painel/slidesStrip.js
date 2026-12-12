@@ -156,10 +156,9 @@ export function renderSlidesStrip() {
     `;
     chip.onclick = (ev) => {
       ev.preventDefault();
-      /* Modo de seleção: o clique só marca/desmarca — nada vai às telas. */
-      if (selecaoSlides.estaAtiva()) {
-        selecaoSlides.alternar(i);
-        aplicarSelecaoNaFaixa();
+      /* Seleção (ou Ctrl/Shift+clique, que a inicia): só marca/desmarca — nada vai às telas. */
+      if (selecaoSlides.estaAtiva() || ev.ctrlKey || ev.metaKey || ev.shiftKey) {
+        tratarCliqueDeSelecao(i, ev);
         return;
       }
       /* Sem projeção: 1 clique só seleciona. Com projeção ativa: 1 clique troca o slide no ar.
@@ -179,6 +178,10 @@ export function renderSlidesStrip() {
         projetarPorDuploCliqueCentral(i);
       });
     }
+    /* Shift+clique num botão marcaria o texto entre os chips; o intervalo é nosso. */
+    chip.addEventListener('mousedown', (ev) => {
+      if (ev.shiftKey) ev.preventDefault();
+    });
     chip.addEventListener('contextmenu', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
@@ -313,6 +316,48 @@ function entrarSelecaoSlides(indiceInicial) {
   if (!m || !Array.isArray(m.estrofes)) return;
   selecaoSlides.ativar(m, m.estrofes.length, indiceInicial);
   aplicarSelecaoNaFaixa();
+}
+
+/**
+ * Clique esquerdo com seleção ativa, ou com Ctrl/⌘/Shift fora dela.
+ *
+ * - Ctrl+clique fora da seleção: entra no modo com esse slide marcado.
+ * - Shift+clique fora da seleção: entra no modo com o intervalo do slide ativo até este.
+ * - Dentro do modo: clique (com ou sem Ctrl) alterna; Shift+clique acrescenta o intervalo
+ *   desde o último slide alternado.
+ */
+function tratarCliqueDeSelecao(i, ev) {
+  const m = estadoPainel.musicaAtiva;
+  if (!m || !Array.isArray(m.estrofes)) return;
+  if (!selecaoSlides.estaAtiva()) {
+    const n = m.estrofes.length;
+    const ativa = estadoPainel.estrofeAtiva;
+    const inicio = ev.shiftKey && Number.isInteger(ativa) && ativa >= 0 && ativa < n ? ativa : i;
+    selecaoSlides.ativar(m, n, inicio);
+    if (ev.shiftKey) selecaoSlides.selecionarIntervalo(i);
+  } else if (ev.shiftKey) {
+    selecaoSlides.selecionarIntervalo(i);
+  } else {
+    selecaoSlides.alternar(i);
+  }
+  aplicarSelecaoNaFaixa();
+}
+
+/** Ctrl+A: entra na seleção (se preciso) e marca todos os slides da música. */
+function selecionarTodosSlides() {
+  const m = estadoPainel.musicaAtiva;
+  if (!m || !Array.isArray(m.estrofes) || !m.estrofes.length) return;
+  if (!selecaoSlides.estaAtiva()) selecaoSlides.ativar(m, m.estrofes.length);
+  selecaoSlides.selecionarTodos();
+  aplicarSelecaoNaFaixa();
+}
+
+/** A faixa mostra chips de estrofe (modo Slides, música carregada, faixa visível)? */
+function faixaComSlidesVisivel() {
+  if (!ehModoSlidesOperador()) return false;
+  const dock = document.getElementById('slides-dock');
+  if (!dock || dock.classList.contains('oculto')) return false;
+  return !!document.querySelector('#slides-grid .slide-chip:not(.slide-chip--preto)');
 }
 
 export function sairSelecaoSlides() {
@@ -648,6 +693,28 @@ export function setupSlidesStripContextMenuEEdicaoRapida() {
   window.addEventListener(
     'keydown',
     (e) => {
+      const t = e.target;
+      const emCampo =
+        !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+      const haModal = !!document.querySelector(
+        '.slide-quick-edit-backdrop:not([hidden]), #app-dialog-overlay:not([hidden])'
+      );
+      /* Ctrl/⌘+A com a faixa à vista: seleciona todos os slides (não o texto da página). */
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        !e.altKey &&
+        !e.shiftKey &&
+        (e.key === 'a' || e.key === 'A') &&
+        !emCampo &&
+        !haModal &&
+        faixaComSlidesVisivel()
+      ) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        fecharMenuContextoSlideStrip();
+        selecionarTodosSlides();
+        return;
+      }
       if (e.key !== 'Escape') return;
       if (menuContextoSlideStrip.estaAberto()) {
         e.preventDefault();
@@ -656,9 +723,8 @@ export function setupSlidesStripContextMenuEEdicaoRapida() {
         return;
       }
       if (!selecaoSlides.estaAtiva()) return;
-      if (document.querySelector('.slide-quick-edit-backdrop:not([hidden]), .menu-flutuante:not([hidden])')) return;
-      const t = e.target;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      if (haModal || document.querySelector('.menu-flutuante:not([hidden])')) return;
+      if (emCampo) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       sairSelecaoSlides();

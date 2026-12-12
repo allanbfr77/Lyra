@@ -88,12 +88,15 @@ export function criarSelecaoSlides() {
   let chave = null;
   let total = 0;
   const indices = new Set();
+  /** Âncora do Shift+clique: último slide marcado/desmarcado individualmente. */
+  let ancora = null;
 
   return {
     estaAtiva: () => ativo,
     indices: () => [...indices].sort((a, b) => a - b),
     tamanho: () => indices.size,
     contem: (i) => indices.has(i),
+    ancora: () => ancora,
 
     /** Entra no modo de seleção com `indiceInicial` já marcado. */
     ativar(chaveMusica, totalSlides, indiceInicial) {
@@ -101,14 +104,17 @@ export function criarSelecaoSlides() {
       chave = chaveMusica;
       total = totalSlides;
       indices.clear();
+      ancora = null;
       if (Number.isInteger(indiceInicial) && indiceInicial >= 0 && indiceInicial < total) {
         indices.add(indiceInicial);
+        ancora = indiceInicial;
       }
     },
 
     /** Marca/desmarca. Devolve se o índice ficou selecionado. */
     alternar(i) {
       if (!ativo || !Number.isInteger(i) || i < 0 || i >= total) return false;
+      ancora = i;
       if (indices.has(i)) {
         indices.delete(i);
         return false;
@@ -117,8 +123,28 @@ export function criarSelecaoSlides() {
       return true;
     },
 
+    /**
+     * Shift+clique: acrescenta à seleção todos os slides entre a âncora e `i` (inclusive).
+     * Sem âncora, marca só `i`. A âncora não muda, para o operador poder corrigir o fim do
+     * intervalo com outro Shift+clique.
+     */
+    selecionarIntervalo(i) {
+      if (!ativo || !Number.isInteger(i) || i < 0 || i >= total) return;
+      const de = Number.isInteger(ancora) && ancora < total ? ancora : i;
+      if (!Number.isInteger(ancora) || ancora >= total) ancora = i;
+      const [a, b] = de <= i ? [de, i] : [i, de];
+      for (let k = a; k <= b; k++) indices.add(k);
+    },
+
+    /** Ctrl+A: todos os slides da música (o preto final nunca entra). */
+    selecionarTodos() {
+      if (!ativo) return;
+      for (let k = 0; k < total; k++) indices.add(k);
+    },
+
     sair() {
       ativo = false;
+      ancora = null;
       chave = null;
       total = 0;
       indices.clear();
@@ -151,6 +177,7 @@ export function criarSelecaoSlides() {
       if (!ativo) return;
       total = totalSlides;
       indices.clear();
+      if (Number.isInteger(ancora) && ancora >= total) ancora = null;
       for (const i of novosIndices) if (Number.isInteger(i) && i >= 0 && i < total) indices.add(i);
     },
   };

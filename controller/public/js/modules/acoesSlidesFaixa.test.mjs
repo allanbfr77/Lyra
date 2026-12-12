@@ -121,3 +121,39 @@ test('seleção: rechavear mantém a seleção quando a música volta do servido
   assert.deepEqual(s.indices(), [2]);
   assert.equal(s.sincronizar(a, 4), false);
 });
+
+test('seleção: Shift+clique acrescenta o intervalo a partir da âncora', () => {
+  const s = criarSelecaoSlides();
+  s.ativar('m', 10, 2);
+  s.selecionarIntervalo(5);
+  assert.deepEqual(s.indices(), [2, 3, 4, 5]);
+  assert.equal(s.ancora(), 2);
+  s.alternar(8);
+  s.selecionarIntervalo(6);
+  assert.deepEqual(s.indices(), [2, 3, 4, 5, 6, 7, 8]);
+  s.selecionarIntervalo(99);
+  assert.deepEqual(s.indices(), [2, 3, 4, 5, 6, 7, 8]);
+});
+
+test('seleção: intervalo para trás e sem âncora', () => {
+  const s = criarSelecaoSlides();
+  s.ativar('m', 6);
+  assert.equal(s.ancora(), null);
+  s.selecionarIntervalo(3);
+  assert.deepEqual(s.indices(), [3]);
+  assert.equal(s.ancora(), 3);
+  s.selecionarIntervalo(0);
+  assert.deepEqual(s.indices(), [0, 1, 2, 3]);
+});
+
+test('seleção: selecionar todos e sair limpam/preenchem tudo', () => {
+  const s = criarSelecaoSlides();
+  s.selecionarTodos();
+  assert.equal(s.tamanho(), 0);
+  s.ativar('m', 4);
+  s.selecionarTodos();
+  assert.deepEqual(s.indices(), [0, 1, 2, 3]);
+  s.sair();
+  assert.equal(s.tamanho(), 0);
+  assert.equal(s.ancora(), null);
+});
