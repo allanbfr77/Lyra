@@ -912,7 +912,10 @@
     <textarea id="slide-quick-edit-ta" spellcheck="false" aria-label="Texto do slide"></textarea>
     <div class="slide-quick-edit-proj-row" id="slide-quick-edit-proj-row" hidden>
       <span class="slide-quick-edit-proj-status" id="slide-quick-edit-proj-status">Slide projetado: —</span>
-      <button type="button" class="btn" id="slide-quick-edit-next-proj">PRÓXIMO SLIDE</button>
+      <div class="slide-quick-edit-proj-nav" role="group" aria-label="Navegar na projeção">
+        <button type="button" class="btn sm" id="slide-quick-edit-prev-proj" title="Projetar o slide anterior (o texto em edição não muda)">‹ Anterior</button>
+        <button type="button" class="btn sm" id="slide-quick-edit-next-proj" title="Projetar o próximo slide (o texto em edição não muda)">Próximo ›</button>
+      </div>
     </div>
     <div class="slide-quick-edit-actions">
       <button type="button" class="btn danger sm" id="slide-quick-edit-delete">Excluir slide</button>

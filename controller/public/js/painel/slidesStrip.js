@@ -660,6 +660,7 @@ function atualizarUiProjecaoQuickEdit() {
   const row = document.getElementById('slide-quick-edit-proj-row');
   const status = document.getElementById('slide-quick-edit-proj-status');
   const btn = document.getElementById('slide-quick-edit-next-proj');
+  const btnAnt = document.getElementById('slide-quick-edit-prev-proj');
   if (!row || !status || !btn) return;
   const emSlide = ehModoSlidesOperador();
   row.hidden = !emSlide;
@@ -669,9 +670,12 @@ function atualizarUiProjecaoQuickEdit() {
   if (idx == null || nEst <= 0) {
     status.textContent = 'Slide projetado: —';
     btn.disabled = true;
+    if (btnAnt) btnAnt.disabled = true;
     return;
   }
   const idxMaxPreto = nEst;
+  /* Da tela preta final o «Anterior» volta ao último slide; do primeiro não há para onde ir. */
+  if (btnAnt) btnAnt.disabled = idx <= 0;
   if (idx >= idxMaxPreto) {
     status.textContent = 'Slide projetado: tela preta';
     btn.disabled = true;
@@ -698,6 +702,26 @@ function avancarProjecaoDoQuickEdit() {
   }
   /* Só emite ao telão — sem `exibirEstrofe`, para não alterar seleção nem o texto do modal. */
   emitirEstrofeAoServidor(prox);
+  atualizarUiProjecaoQuickEdit();
+}
+
+/**
+ * Recua só a projeção no telão (espelho de `avancarProjecaoDoQuickEdit`). Não fecha o
+ * modal nem troca o slide em edição.
+ */
+function retrocederProjecaoDoQuickEdit() {
+  if (!ehModoSlidesOperador()) return;
+  if (!estadoPainel.musicaAtiva || !Array.isArray(estadoPainel.musicaAtiva.estrofes) || !estadoPainel.musicaAtiva.estrofes.length) return;
+  if (!projecao.pronta() || !estadoPainel.projecaoMusicaEmitidaNoServidor) return;
+  const idxMaxPreto = estadoPainel.musicaAtiva.estrofes.length;
+  const base = indiceEstrofeProjetadaNoTelao();
+  if (!Number.isFinite(base)) return;
+  const ant = Math.max(0, Math.min(idxMaxPreto, base) - 1);
+  if (ant === base) {
+    atualizarUiProjecaoQuickEdit();
+    return;
+  }
+  emitirEstrofeAoServidor(ant);
   atualizarUiProjecaoQuickEdit();
 }
 
@@ -835,6 +859,7 @@ export function setupSlidesStripContextMenuEEdicaoRapida() {
   document.getElementById('slide-quick-edit-save')?.addEventListener('click', () => confirmarSlideQuickEdit());
   document.getElementById('slide-quick-edit-delete')?.addEventListener('click', () => excluirSlideEdicaoRapida());
   document.getElementById('slide-quick-edit-next-proj')?.addEventListener('click', () => avancarProjecaoDoQuickEdit());
+  document.getElementById('slide-quick-edit-prev-proj')?.addEventListener('click', () => retrocederProjecaoDoQuickEdit());
   /**
    * Só fecha ao clicar «no escuro»: mousedown + mouseup no próprio backdrop.
    * Sem isto, arrastar seleção da textarea para fora termina no backdrop — o navegador
