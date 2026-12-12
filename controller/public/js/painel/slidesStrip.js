@@ -9,6 +9,7 @@ import {
   criarSelecaoSlides,
   duplicarEstrofeNoIndice,
   excluirEstrofesNosIndices,
+  moverEstrofes,
   normalizarIndicesExclusao,
   remapearIndicesAposDuplicar,
   remapearIndicesAposExclusao,
@@ -28,6 +29,18 @@ import { aplicarSeparacaoEstrofesPorLinhasVaziasNoIndice } from './splitEstrofes
 
 /** Seleção múltipla de slides da faixa (menu de contexto → «Selecionar»). */
 const selecaoSlides = criarSelecaoSlides();
+
+/**
+ * Modo Reorganizar (menu de contexto → «Reorganizar»). Desligado por padrão: só com ele
+ * ligado os chips ficam `draggable` e a grelha aceita soltar. Preso à música em que foi
+ * ligado (`musicaReorganizada`), como a seleção.
+ */
+let reorganizando = false;
+let musicaReorganizada = null;
+
+/** Ícone «mover» do item Reorganizar. Markup estático do código. */
+const SVG_MENU_REORGANIZAR =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="m9 6 3-3 3 3"/><path d="m9 18 3 3 3-3"/><path d="M3 12h18"/><path d="m6 9-3 3 3 3"/><path d="m18 9 3 3-3 3"/></svg>';
 
 /**
  * Verdadeiro enquanto uma ação da faixa grava a música: a gravação recarrega-a do servidor
@@ -157,7 +170,8 @@ export function renderSlidesStrip() {
     chip.onclick = (ev) => {
       ev.preventDefault();
       /* Seleção (ou Ctrl/Shift+clique, que a inicia): só marca/desmarca — nada vai às telas. */
-      if (selecaoSlides.estaAtiva() || ev.ctrlKey || ev.metaKey || ev.shiftKey) {
+      /* Em Reorganizar, o clique marca slides para mover em grupo — também nada vai às telas. */
+      if (selecaoSlides.estaAtiva() || reorganizando || ev.ctrlKey || ev.metaKey || ev.shiftKey) {
         tratarCliqueDeSelecao(i, ev);
         return;
       }
@@ -236,7 +250,11 @@ export function renderSlidesStrip() {
   queueMicrotask(() => ajustarEncaixeGrelhaSlidesModoSlides());
   } finally {
     try {
-      if (!chipsDeEstrofeNaGrelha) selecaoSlides.sair();
+      if (!chipsDeEstrofeNaGrelha) {
+        selecaoSlides.sair();
+        reorganizando = false;
+        musicaReorganizada = null;
+      }
       aplicarSelecaoNaFaixa();
     } catch (_) {
       // intencional — erro ignorado
@@ -289,6 +307,17 @@ function abrirMenuContextoSlideStrip(clientX, clientY, slideIndex) {
             rotulo: 'Selecionar',
             svg: SVG_MENU_SELECIONAR_VARIAS,
             aoEscolher: () => entrarSelecaoSlides(slideIndex),
+          },
+      reorganizando
+        ? {
+            rotulo: 'Concluir reorganização',
+            svg: SVG_MENU_REORGANIZAR,
+            aoEscolher: () => sairReorganizacaoSlides(),
+          }
+        : {
+            rotulo: 'Reorganizar',
+            svg: SVG_MENU_REORGANIZAR,
+            aoEscolher: () => entrarReorganizacaoSlides(),
           },
       {
         rotulo: alvos.length > 1 ? `Excluir ${alvos.length} slides selecionados` : 'Excluir',
@@ -360,6 +389,132 @@ function faixaComSlidesVisivel() {
   return !!document.querySelector('#slides-grid .slide-chip:not(.slide-chip--preto)');
 }
 
+/* ── Reorganizar ──────────────────────────────────────────────────── */
+
+/** Modo Reorganizar ligado? */
+export function reorganizacaoSlidesAtiva() {
+  return reorganizando;
+}
+
+/** Liga o arrastar e soltar. Uma seleção já feita é mantida: arrastá-la move o grupo. */
+function entrarReorganizacaoSlides() {
+  const m = estadoPainel.musicaAtiva;
+  if (!m || !Array.isArray(m.estrofes) || !m.estrofes.length) return;
+  reorganizando = true;
+  musicaReorganizada = m;
+  aplicarSelecaoNaFaixa();
+}
+
+/** Desliga o arrastar e soltar de imediato (e a seleção que servia para mover em grupo). */
+export function sairReorganizacaoSlides() {
+  if (!reorganizando && !selecaoSlides.estaAtiva()) return;
+  reorganizando = false;
+  musicaReorganizada = null;
+  limparIndicadoresArrasto();
+  arrastoSlides = null;
+  selecaoSlides.sair();
+  aplicarSelecaoNaFaixa();
+}
+
+/** Arrasto em curso: índices a mover e a fresta de destino (0…n) sob o ponteiro. */
+let arrastoSlides = null;
+
+function limparIndicadoresArrasto() {
+  document
+    .querySelectorAll('#slides-grid .slide-chip--soltar-antes, #slides-grid .slide-chip--soltar-depois, #slides-grid .slide-chip--arrastando')
+    .forEach((c) => c.classList.remove('slide-chip--soltar-antes', 'slide-chip--soltar-depois', 'slide-chip--arrastando'));
+}
+
+/**
+ * Fresta de destino sob o ponteiro: metade esquerda de um chip = antes dele, metade direita
+ * = depois. O preto final (e o vazio da grelha) = fim da música.
+ */
+function frestaSobPonteiro(ev, n) {
+  const chip = ev.target?.closest?.('.slide-chip');
+  if (!chip || chip.classList.contains('slide-chip--preto')) {
+    return { destino: n, chip: document.querySelector('#slides-grid .slide-chip--preto'), lado: 'antes' };
+  }
+  const i = Number(chip.dataset.i);
+  const r = chip.getBoundingClientRect();
+  const antes = ev.clientX < r.left + r.width / 2;
+  return { destino: antes ? i : i + 1, chip, lado: antes ? 'antes' : 'depois' };
+}
+
+function configurarArrastoReorganizar() {
+  const grid = document.getElementById('slides-grid');
+  if (!grid) return;
+  grid.addEventListener('dragstart', (ev) => {
+    const chip = ev.target?.closest?.('.slide-chip');
+    const est = estadoPainel.musicaAtiva?.estrofes;
+    if (!reorganizando || !chip || chip.classList.contains('slide-chip--preto') || !Array.isArray(est)) {
+      ev.preventDefault();
+      return;
+    }
+    const i = Number(chip.dataset.i);
+    /* Arrastar um slide marcado leva a seleção inteira; um slide fora dela vai sozinho. */
+    const indices = selecaoSlides.estaAtiva() && selecaoSlides.contem(i) ? selecaoSlides.indices() : [i];
+    arrastoSlides = { indices, destino: null };
+    fecharMenuContextoSlideStrip();
+    try {
+      ev.dataTransfer.effectAllowed = 'move';
+      ev.dataTransfer.setData('text/plain', `slides:${indices.map((k) => k + 1).join(',')}`);
+    } catch (_) {
+      // intencional — dataTransfer opcional
+    }
+    for (const k of indices) grid.querySelector(`.slide-chip[data-i="${k}"]`)?.classList.add('slide-chip--arrastando');
+  });
+  grid.addEventListener('dragover', (ev) => {
+    if (!reorganizando || !arrastoSlides) return;
+    ev.preventDefault();
+    try {
+      ev.dataTransfer.dropEffect = 'move';
+    } catch (_) {
+      // intencional
+    }
+    const n = estadoPainel.musicaAtiva?.estrofes?.length ?? 0;
+    const alvo = frestaSobPonteiro(ev, n);
+    if (alvo.destino === arrastoSlides.destino && alvo.chip?.classList.contains(`slide-chip--soltar-${alvo.lado}`)) return;
+    arrastoSlides.destino = alvo.destino;
+    grid
+      .querySelectorAll('.slide-chip--soltar-antes, .slide-chip--soltar-depois')
+      .forEach((c) => c.classList.remove('slide-chip--soltar-antes', 'slide-chip--soltar-depois'));
+    alvo.chip?.classList.add(`slide-chip--soltar-${alvo.lado}`);
+  });
+  grid.addEventListener('drop', (ev) => {
+    if (!arrastoSlides) return;
+    ev.preventDefault();
+    const { indices } = arrastoSlides;
+    const n = estadoPainel.musicaAtiva?.estrofes?.length ?? 0;
+    const destino = frestaSobPonteiro(ev, n).destino;
+    arrastoSlides = null;
+    limparIndicadoresArrasto();
+    if (reorganizando) void moverSlidesDaFaixa(indices, destino);
+  });
+  grid.addEventListener('dragend', () => {
+    arrastoSlides = null;
+    limparIndicadoresArrasto();
+  });
+}
+
+/** Aplica o movimento, reajusta ativo/seleção, reenvia às telas e grava a nova ordem. */
+async function moverSlidesDaFaixa(indices, destino) {
+  const m = estadoPainel.musicaAtiva;
+  if (!m || !Array.isArray(m.estrofes)) return;
+  const r = moverEstrofes(m.estrofes, indices, destino, estadoPainel.estrofeAtiva);
+  if (!r) return;
+  m.estrofes.splice(0, m.estrofes.length, ...r.estrofes);
+  estadoPainel.estrofeAtiva = r.estrofeAtiva;
+  if (selecaoSlides.estaAtiva()) {
+    selecaoSlides.redefinirTotal(m.estrofes.length, selecaoSlides.indices().map((i) => r.mapa[i]));
+  }
+  renderEstrofesEditor();
+  renderSlidesStrip();
+  atualizarPreviewOperador();
+  marcacaoEstrofeEditor();
+  reenviarMusicaProjetadaAposReindexar();
+  await persistirMantendoSelecao();
+}
+
 export function sairSelecaoSlides() {
   if (!selecaoSlides.estaAtiva()) return;
   selecaoSlides.sair();
@@ -378,9 +533,23 @@ function aplicarSelecaoNaFaixa() {
     if (gravandoPelaFaixa && m) selecaoSlides.rechavear(m);
     selecaoSlides.sincronizar(m, n);
   }
+  if (reorganizando) {
+    if (gravandoPelaFaixa && m) musicaReorganizada = m;
+    if (!m || m !== musicaReorganizada || !ehModoSlidesOperador()) {
+      reorganizando = false;
+      musicaReorganizada = null;
+    }
+  }
   const ativa = selecaoSlides.estaAtiva();
   if (grid) {
     grid.classList.toggle('slides-grid--selecionando', ativa);
+    grid.classList.toggle('slides-grid--reorganizando', reorganizando);
+    grid.querySelectorAll('.slide-chip').forEach((chip) => {
+      const arrastavel = reorganizando && !chip.classList.contains('slide-chip--preto');
+      chip.draggable = arrastavel;
+      if (arrastavel) chip.setAttribute('aria-roledescription', 'slide arrastável');
+      else chip.removeAttribute('aria-roledescription');
+    });
     grid.querySelectorAll('.slide-chip:not(.slide-chip--preto)').forEach((chip) => {
       const i = Number(chip.dataset.i);
       const marcado = ativa && selecaoSlides.contem(i);
@@ -389,6 +558,8 @@ function aplicarSelecaoNaFaixa() {
       else chip.removeAttribute('aria-pressed');
     });
   }
+  const barraReorg = document.getElementById('slides-reorg-bar');
+  if (barraReorg) barraReorg.hidden = !reorganizando;
   const barra = document.getElementById('slides-selecao-bar');
   if (barra) {
     barra.hidden = !ativa;
@@ -684,9 +855,16 @@ export function setupSlidesStripContextMenuEEdicaoRapida() {
   document.getElementById('slide-delete-confirm-excluir')?.addEventListener('click', () => executarExclusaoSlideConfirmada());
   document.getElementById('slides-selecao-excluir')?.addEventListener('click', () => pedirExclusaoSlides(selecaoSlides.indices()));
   document.getElementById('slides-selecao-concluir')?.addEventListener('click', () => sairSelecaoSlides());
+  document.getElementById('slides-reorg-concluir')?.addEventListener('click', () => sairReorganizacaoSlides());
+  configurarArrastoReorganizar();
+  /* Sair do modo Slides — por qualquer caminho (Home, Bíblia, Mídias, DOCS, botão Slide) —
+     desliga logo a reorganização e a seleção, sem esperar o próximo render da faixa. */
+  new MutationObserver(() => {
+    if (!ehModoSlidesOperador() && (reorganizando || selecaoSlides.estaAtiva())) sairReorganizacaoSlides();
+  }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   /*
-   * Escape com o menu do slide aberto só fecha o menu; com a seleção múltipla ativa, só sai
-   * dela. Fase de captura, para correr antes do atalho global — onde Escape no modo Slides
+   * Escape com o menu do slide aberto só fecha o menu; com Reorganizar ligado, desliga-o
+   * (e a seleção); com só a seleção múltipla ativa, sai dela. Fase de captura, para correr antes do atalho global — onde Escape no modo Slides
    * encerra a projeção e descarrega a música. Com modal, outro menu ou campo de texto à
    * frente, o Escape é deles.
    */
@@ -722,12 +900,13 @@ export function setupSlidesStripContextMenuEEdicaoRapida() {
         fecharMenuContextoSlideStrip();
         return;
       }
-      if (!selecaoSlides.estaAtiva()) return;
+      if (!selecaoSlides.estaAtiva() && !reorganizando) return;
       if (haModal || document.querySelector('.menu-flutuante:not([hidden])')) return;
       if (emCampo) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      sairSelecaoSlides();
+      if (reorganizando) sairReorganizacaoSlides();
+      else sairSelecaoSlides();
     },
     true
   );

@@ -208,3 +208,45 @@ export function remapearIndicesAposExclusao(indices, removidos) {
 export function remapearIndicesAposDuplicar(indices, indiceCopia) {
   return indices.map((i) => (i >= indiceCopia ? i + 1 : i));
 }
+
+/**
+ * Move as estrofes `indices` (uma ou várias) para o intervalo `destino`, preservando a ordem
+ * relativa entre elas. Não altera o array recebido e não toca no conteúdo das estrofes.
+ *
+ * `destino` é a fresta 0…n na ordem ORIGINAL: 0 = antes do primeiro slide, n = depois do
+ * último (antes do preto final). Soltar o grupo dentro dele mesmo é um não-movimento.
+ *
+ * O slide ativo acompanha o seu conteúdo; o preto final continua preto.
+ *
+ * @param {string[]} estrofes
+ * @param {Iterable<number>} indices
+ * @param {number} destino
+ * @param {number} estrofeAtiva
+ * @returns {{ estrofes: string[], estrofeAtiva: number, novosIndices: number[], mapa: number[] } | null}
+ *   `mapa[i]` = nova posição do slide que estava em `i`. `null` se nada mudar.
+ */
+export function moverEstrofes(estrofes, indices, destino, estrofeAtiva) {
+  if (!Array.isArray(estrofes)) return null;
+  const n = estrofes.length;
+  const mover = normalizarIndicesExclusao(indices, n);
+  if (!mover.length || !Number.isInteger(destino) || destino < 0 || destino > n) return null;
+  const setMover = new Set(mover);
+  const resto = [];
+  for (let i = 0; i < n; i++) if (!setMover.has(i)) resto.push(i);
+  /* Fresta no array sem os movidos: quantos slides restantes ficam antes dela. */
+  const pos = resto.filter((i) => i < destino).length;
+  const ordem = [...resto.slice(0, pos), ...mover, ...resto.slice(pos)];
+  if (ordem.every((orig, novo) => orig === novo)) return null;
+  const mapa = new Array(n);
+  ordem.forEach((orig, novo) => {
+    mapa[orig] = novo;
+  });
+  let ativa = estrofeAtiva;
+  if (Number.isInteger(ativa) && ativa >= 0 && ativa < n) ativa = mapa[ativa];
+  return {
+    estrofes: ordem.map((orig) => estrofes[orig]),
+    estrofeAtiva: ativa,
+    novosIndices: mover.map((i) => mapa[i]),
+    mapa,
+  };
+}

@@ -5995,23 +5995,66 @@ body.app-mod-slides .slide-chip .slide-snippet {
   background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center / 75% no-repeat;
 }
 
-.slides-selecao-bar {
+.slides-barras-acao {
   display: flex;
   flex: 0 0 auto;
-  align-self: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.slides-barras-acao:has(> :not([hidden])) {
+  margin: 0 0 10px;
+}
+.slides-selecao-bar,
+.slides-reorg-bar {
+  display: flex;
+  flex: 0 0 auto;
   width: fit-content;
   max-width: 100%;
   box-sizing: border-box;
   align-items: center;
   gap: 8px;
-  margin: 0 0 10px;
+  margin: 0;
   padding: 3px 6px 3px 12px;
   border: 1px solid var(--accent);
   border-radius: 8px;
   background: rgba(166,124,45,0.1);
 }
-.slides-selecao-bar[hidden] {
+.slides-selecao-bar[hidden],
+.slides-reorg-bar[hidden] {
   display: none;
+}
+.slides-reorg-bar {
+  border-style: dashed;
+}
+.slides-reorg-texto {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ── Modo Reorganizar ─────────────────────────────────────────────────
+   Chips com contorno tracejado e cursor de agarrar; os que estão a ser
+   arrastados ficam esbatidos; a fresta de destino é uma barra dourada
+   grossa no lado esquerdo (antes) ou direito (depois) do chip sob o rato. */
+.slides-grid--reorganizando {
+  user-select: none;
+}
+.slides-grid--reorganizando .slide-chip:not(.slide-chip--preto) {
+  border-style: dashed;
+  cursor: grab;
+}
+.slides-grid--reorganizando .slide-chip:not(.slide-chip--preto):active {
+  cursor: grabbing;
+}
+.slides-grid--reorganizando .slide-chip.slide-chip--arrastando {
+  opacity: 0.35;
+}
+.slides-grid--reorganizando .slide-chip.slide-chip--soltar-antes {
+  box-shadow: inset 6px 0 0 var(--accent), 0 0 0 2px rgba(166,124,45,0.45);
+}
+.slides-grid--reorganizando .slide-chip.slide-chip--soltar-depois {
+  box-shadow: inset -6px 0 0 var(--accent), 0 0 0 2px rgba(166,124,45,0.45);
 }
 .slides-selecao-contagem {
   font-size: 12px;

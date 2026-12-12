@@ -841,12 +841,20 @@
     </div>
   </div>
   <div class="slides-grid-viewport" id="slides-grid-viewport">
-    <!-- Seleção múltipla (menu de contexto do slide → «Selecionar»). Irmã da grelha, no topo
-         do viewport, pelo mesmo motivo do aviso abaixo. -->
-    <div class="slides-selecao-bar" id="slides-selecao-bar" role="toolbar" aria-label="Seleção de slides" title="Clique: marcar/desmarcar · Shift+clique: intervalo · Ctrl+A: todos · Esc: sair" hidden>
-      <span class="slides-selecao-contagem" id="slides-selecao-contagem" aria-live="polite"></span>
-      <button type="button" class="btn danger sm" id="slides-selecao-excluir" disabled>Excluir selecionados</button>
-      <button type="button" class="btn sm" id="slides-selecao-concluir">Concluir</button>
+    <!-- Barras das ações da faixa (menu de contexto do slide). Irmãs da grelha, no topo do
+         viewport, pelo mesmo motivo do aviso abaixo. -->
+    <div class="slides-barras-acao">
+      <!-- Modo Reorganizar: só com ele ligado os slides podem ser arrastados. -->
+      <div class="slides-reorg-bar" id="slides-reorg-bar" role="toolbar" aria-label="Reorganizar slides" hidden>
+        <span class="slides-reorg-texto" aria-live="polite">Reorganizar: arraste os slides para mudar a ordem</span>
+        <button type="button" class="btn primary sm" id="slides-reorg-concluir">Concluir reorganização</button>
+      </div>
+      <!-- Seleção múltipla (menu de contexto do slide → «Selecionar»). -->
+      <div class="slides-selecao-bar" id="slides-selecao-bar" role="toolbar" aria-label="Seleção de slides" title="Clique: marcar/desmarcar · Shift+clique: intervalo · Ctrl+A: todos · Esc: sair" hidden>
+        <span class="slides-selecao-contagem" id="slides-selecao-contagem" aria-live="polite"></span>
+        <button type="button" class="btn danger sm" id="slides-selecao-excluir" disabled>Excluir selecionados</button>
+        <button type="button" class="btn sm" id="slides-selecao-concluir">Concluir</button>
+      </div>
     </div>
     <!--
       Irmão da grelha, e não filho: `ajustarEncaixeGrelhaSlidesModoSlides()` mede os

@@ -7,6 +7,7 @@ import {
   criarSelecaoSlides,
   remapearIndicesAposExclusao,
   remapearIndicesAposDuplicar,
+  moverEstrofes,
 } from './acoesSlidesFaixa.js';
 
 test('duplicar: cópia imediatamente à direita, original intacto', () => {
@@ -156,4 +157,54 @@ test('seleção: selecionar todos e sair limpam/preenchem tudo', () => {
   s.sair();
   assert.equal(s.tamanho(), 0);
   assert.equal(s.ancora(), null);
+});
+
+test('mover: slide individual para frente e para trás', () => {
+  const est = ['A', 'B', 'C', 'D', 'E'];
+  let r = moverEstrofes(est, [1], 4, 0);
+  assert.deepEqual(r.estrofes, ['A', 'C', 'D', 'B', 'E']);
+  assert.deepEqual(r.novosIndices, [3]);
+  r = moverEstrofes(est, [3], 0, 0);
+  assert.deepEqual(r.estrofes, ['D', 'A', 'B', 'C', 'E']);
+  r = moverEstrofes(est, [0], 5, 0);
+  assert.deepEqual(r.estrofes, ['B', 'C', 'D', 'E', 'A']);
+  assert.deepEqual(est, ['A', 'B', 'C', 'D', 'E']);
+});
+
+test('mover: grupo não contíguo vai junto e preserva a ordem relativa', () => {
+  const est = ['A', 'B', 'C', 'D', 'E', 'F'];
+  let r = moverEstrofes(est, [4, 1], 0, 0);
+  assert.deepEqual(r.estrofes, ['B', 'E', 'A', 'C', 'D', 'F']);
+  assert.deepEqual(r.novosIndices, [0, 1]);
+  r = moverEstrofes(est, [0, 2], 6, 0);
+  assert.deepEqual(r.estrofes, ['B', 'D', 'E', 'F', 'A', 'C']);
+  assert.deepEqual(r.novosIndices, [4, 5]);
+  r = moverEstrofes(est, [0, 5], 3, 0);
+  assert.deepEqual(r.estrofes, ['B', 'C', 'A', 'F', 'D', 'E']);
+});
+
+test('mover: conteúdo intacto, nada duplicado nem perdido', () => {
+  const est = ['<b>A</b>\n[[x]]', 'B', 'C', 'D'];
+  const r = moverEstrofes(est, [0, 2], 4, 0);
+  assert.deepEqual([...r.estrofes].sort(), [...est].sort());
+  assert.equal(r.estrofes.length, est.length);
+});
+
+test('mover: soltar no próprio lugar é não-movimento', () => {
+  const est = ['A', 'B', 'C', 'D'];
+  assert.equal(moverEstrofes(est, [1], 1, 0), null);
+  assert.equal(moverEstrofes(est, [1], 2, 0), null);
+  assert.equal(moverEstrofes(est, [1, 2], 3, 0), null);
+  assert.equal(moverEstrofes(est, [1, 2], 2, 0), null);
+  assert.equal(moverEstrofes(est, [], 0, 0), null);
+  assert.equal(moverEstrofes(est, [1], 9, 0), null);
+});
+
+test('mover: slide ativo acompanha o conteúdo; preto continua preto', () => {
+  const est = ['A', 'B', 'C', 'D'];
+  assert.equal(moverEstrofes(est, [1], 4, 1).estrofeAtiva, 3);
+  assert.equal(moverEstrofes(est, [1], 4, 2).estrofeAtiva, 1);
+  assert.equal(moverEstrofes(est, [1], 4, 0).estrofeAtiva, 0);
+  assert.equal(moverEstrofes(est, [3], 0, 2).estrofeAtiva, 3);
+  assert.equal(moverEstrofes(est, [0], 4, 4).estrofeAtiva, 4);
 });
