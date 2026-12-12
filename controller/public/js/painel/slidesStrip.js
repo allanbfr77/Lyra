@@ -3,7 +3,16 @@
  * verbatim do núcleo (`controllerAppCore.js`); o que o núcleo ainda possui entra por
  * `registrarDependenciasSlidesStrip`.
  */
-import { SVG_MENU_EDITAR } from './playlistMenus.js';
+import { SVG_MENU_EDITAR, SVG_MENU_EXCLUIR } from './playlistMenus.js';
+import { SVG_MENU_DUPLICAR, SVG_MENU_SELECIONAR_VARIAS } from './bibliotecaMusicas.js';
+import {
+  criarSelecaoSlides,
+  duplicarEstrofeNoIndice,
+  excluirEstrofesNosIndices,
+  normalizarIndicesExclusao,
+  remapearIndicesAposDuplicar,
+  remapearIndicesAposExclusao,
+} from '../modules/acoesSlidesFaixa.js';
 import { atualizarEstadoBtnProximaMusicaPlaylist } from './playlistTransmitidas.js';
 import { atualizarNotaSlideControladorUI } from '../modules/notasSlideControlador.js';
 import { criarMenuFlutuante } from '../modules/menuFlutuante.js';
@@ -13,15 +22,37 @@ import { estadoPainel, projecao } from './estadoPainel.js';
 import { ajustarEncaixeGrelhaSlidesModoSlides, atualizarSomenteAtivoFaixaSlides, podeAtualizarSomenteAtivoFaixaSlides, slidesGrelha } from './slidesGrelhaPainel.js';
 import { atualizarPreviewOperador, atualizarSlidesInstrucoes, definirControlosZoomFaixaSlidesInertes, definirNomeMusicaBarraSlides, definirVazioDaFaixaSlidesVisivel } from './previewProjecao.js';
 import { ehModoApresentacaoOperador, ehModoBibliaOperador, ehModoSlidesOperador } from './modosUi.js';
-import { emitirEstrofeAoServidor, exibirEstrofe, projetarPorDuploCliqueCentral } from './projecaoMusica.js';
+import { emitirEstrofeAoServidor, exibirEstrofe, montarPayloadExibirMusica, projetarPorDuploCliqueCentral } from './projecaoMusica.js';
 import { marcacaoEstrofeEditor } from './toolbarEdicaoHome.js';
 import { aplicarSeparacaoEstrofesPorLinhasVaziasNoIndice } from './splitEstrofes.js';
+
+/** Seleção múltipla de slides da faixa (menu de contexto → «Selecionar»). */
+const selecaoSlides = criarSelecaoSlides();
+
+/**
+ * Verdadeiro enquanto uma ação da faixa grava a música: a gravação recarrega-a do servidor
+ * (objeto novo, às vezes id novo) e a seleção deve sobreviver a isso.
+ */
+let gravandoPelaFaixa = false;
+
+/** Grava a música ativa sem perder a seleção múltipla com a recarga que se segue. */
+async function persistirMantendoSelecao() {
+  gravandoPelaFaixa = true;
+  try {
+    return await persistirMusicaAtivaNoServidor();
+  } finally {
+    gravandoPelaFaixa = false;
+    aplicarSelecaoNaFaixa();
+  }
+}
 
 export function renderSlidesStrip() {
   const dock = document.getElementById('slides-dock');
   const grid = document.getElementById('slides-grid');
   const nomeEl = document.getElementById('slides-musica-nome');
   if (grid) grid.dataset.slidesCols = String(slidesGrelha.getSlidesPorLinha());
+  /* Só os dois ramos que deixam chips de estrofe na grelha mantêm a seleção múltipla viva. */
+  let chipsDeEstrofeNaGrelha = false;
 
   try {
   if (ehModoApresentacaoOperador()) {
@@ -91,6 +122,7 @@ export function renderSlidesStrip() {
   definirVazioDaFaixaSlidesVisivel(false);
 
   if (podeAtualizarSomenteAtivoFaixaSlides()) {
+    chipsDeEstrofeNaGrelha = true;
     if (nomeEl) definirNomeMusicaBarraSlides(nomeEl, estadoPainel.musicaAtiva.titulo || '');
     atualizarSomenteAtivoFaixaSlides();
     dock.classList.toggle('oculto', !ehModoSlidesOperador());
@@ -110,6 +142,7 @@ export function renderSlidesStrip() {
   grid.innerHTML = '';
   const nEst = estadoPainel.musicaAtiva.estrofes.length;
   const idxSlidePreto = nEst;
+  chipsDeEstrofeNaGrelha = true;
 
   estadoPainel.musicaAtiva.estrofes.forEach((estrofe, i) => {
     const chip = document.createElement('button');
@@ -123,6 +156,12 @@ export function renderSlidesStrip() {
     `;
     chip.onclick = (ev) => {
       ev.preventDefault();
+      /* Modo de seleção: o clique só marca/desmarca — nada vai às telas. */
+      if (selecaoSlides.estaAtiva()) {
+        selecaoSlides.alternar(i);
+        aplicarSelecaoNaFaixa();
+        return;
+      }
       /* Sem projeção: 1 clique só seleciona. Com projeção ativa: 1 clique troca o slide no ar.
          Nos dois casos a grelha rola como rolaria com as setas. */
       if (estadoPainel.projecaoMusicaEmitidaNoServidor) {
@@ -136,6 +175,7 @@ export function renderSlidesStrip() {
       chip.addEventListener('dblclick', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
+        if (selecaoSlides.estaAtiva()) return;
         projetarPorDuploCliqueCentral(i);
       });
     }
@@ -156,6 +196,7 @@ export function renderSlidesStrip() {
   chipPreto.setAttribute('aria-current', estadoPainel.estrofeAtiva === idxSlidePreto ? 'true' : 'false');
   chipPreto.onclick = (ev) => {
     ev.preventDefault();
+    if (selecaoSlides.estaAtiva()) return;
     if (estadoPainel.projecaoMusicaEmitidaNoServidor) {
       projetarPorDuploCliqueCentral(idxSlidePreto, { rolarComoNasSetas: true });
       return;
@@ -166,6 +207,7 @@ export function renderSlidesStrip() {
     chipPreto.addEventListener('dblclick', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
+      if (selecaoSlides.estaAtiva()) return;
       projetarPorDuploCliqueCentral(idxSlidePreto);
     });
   }
@@ -191,6 +233,12 @@ export function renderSlidesStrip() {
   queueMicrotask(() => ajustarEncaixeGrelhaSlidesModoSlides());
   } finally {
     try {
+      if (!chipsDeEstrofeNaGrelha) selecaoSlides.sair();
+      aplicarSelecaoNaFaixa();
+    } catch (_) {
+      // intencional — erro ignorado
+    }
+    try {
       atualizarNotaSlideControladorUI();
     } catch (_) {
   // intencional — erro ignorado
@@ -210,16 +258,143 @@ function fecharMenuContextoSlideStrip() {
 }
 
 function abrirMenuContextoSlideStrip(clientX, clientY, slideIndex) {
-  if (!(slideIndex >= 0)) return;
+  const est = estadoPainel.musicaAtiva?.estrofes;
+  if (!(slideIndex >= 0) || !Array.isArray(est) || slideIndex >= est.length) return;
+  const emSelecao = selecaoSlides.estaAtiva();
+  /* Clicar num slide marcado age sobre a seleção inteira; num slide fora dela, só sobre ele. */
+  const alvos = emSelecao && selecaoSlides.contem(slideIndex) ? selecaoSlides.indices() : [slideIndex];
+  const excluiTudo = alvos.length >= est.length;
   menuContextoSlideStrip.abrirNoPonto(clientX, clientY, {
     itens: [
       {
-        rotulo: 'Edição rápida deste slide…',
+        rotulo: 'Editar',
         svg: SVG_MENU_EDITAR,
         aoEscolher: () => abrirSlideQuickEditModal(slideIndex),
       },
+      {
+        rotulo: 'Duplicar',
+        svg: SVG_MENU_DUPLICAR,
+        aoEscolher: () => duplicarSlideDaFaixa(slideIndex),
+      },
+      emSelecao
+        ? {
+            rotulo: 'Concluir seleção',
+            svg: SVG_MENU_SELECIONAR_VARIAS,
+            aoEscolher: () => sairSelecaoSlides(),
+          }
+        : {
+            rotulo: 'Selecionar',
+            svg: SVG_MENU_SELECIONAR_VARIAS,
+            aoEscolher: () => entrarSelecaoSlides(slideIndex),
+          },
+      {
+        rotulo: alvos.length > 1 ? `Excluir ${alvos.length} slides selecionados` : 'Excluir',
+        svg: SVG_MENU_EXCLUIR,
+        variante: 'perigo',
+        separadorAntes: true,
+        desabilitado: excluiTudo,
+        dica: excluiTudo ? 'É necessário pelo menos um slide.' : undefined,
+        aoEscolher: () => pedirExclusaoSlides(alvos),
+      },
     ],
   });
+}
+
+/* ── Seleção múltipla ─────────────────────────────────────────────── */
+
+
+/** Seleção ativa? (para atalhos de teclado e testes manuais). */
+export function selecaoSlidesFaixaAtiva() {
+  return selecaoSlides.estaAtiva();
+}
+
+function entrarSelecaoSlides(indiceInicial) {
+  const m = estadoPainel.musicaAtiva;
+  if (!m || !Array.isArray(m.estrofes)) return;
+  selecaoSlides.ativar(m, m.estrofes.length, indiceInicial);
+  aplicarSelecaoNaFaixa();
+}
+
+export function sairSelecaoSlides() {
+  if (!selecaoSlides.estaAtiva()) return;
+  selecaoSlides.sair();
+  aplicarSelecaoNaFaixa();
+}
+
+/**
+ * Pinta a seleção nos chips e atualiza a barra «N selecionados». Corre também no ramo rápido
+ * da faixa (`atualizarSomenteAtivoFaixaSlides`), que não recria os chips.
+ */
+function aplicarSelecaoNaFaixa() {
+  const grid = document.getElementById('slides-grid');
+  const m = estadoPainel.musicaAtiva;
+  if (selecaoSlides.estaAtiva()) {
+    const n = Array.isArray(m?.estrofes) ? m.estrofes.length : -1;
+    if (gravandoPelaFaixa && m) selecaoSlides.rechavear(m);
+    selecaoSlides.sincronizar(m, n);
+  }
+  const ativa = selecaoSlides.estaAtiva();
+  if (grid) {
+    grid.classList.toggle('slides-grid--selecionando', ativa);
+    grid.querySelectorAll('.slide-chip:not(.slide-chip--preto)').forEach((chip) => {
+      const i = Number(chip.dataset.i);
+      const marcado = ativa && selecaoSlides.contem(i);
+      chip.classList.toggle('slide-chip--selecionado', marcado);
+      if (ativa) chip.setAttribute('aria-pressed', marcado ? 'true' : 'false');
+      else chip.removeAttribute('aria-pressed');
+    });
+  }
+  const barra = document.getElementById('slides-selecao-bar');
+  if (barra) {
+    barra.hidden = !ativa;
+    const qtd = selecaoSlides.tamanho();
+    const cont = document.getElementById('slides-selecao-contagem');
+    if (cont) {
+      cont.textContent =
+        qtd === 0 ? 'Clique nos slides para selecionar' : qtd === 1 ? '1 slide selecionado' : `${qtd} slides selecionados`;
+    }
+    const btnExc = document.getElementById('slides-selecao-excluir');
+    if (btnExc) {
+      const total = Array.isArray(m?.estrofes) ? m.estrofes.length : 0;
+      btnExc.disabled = qtd === 0 || qtd >= total;
+      btnExc.title = qtd > 0 && qtd >= total ? 'É necessário pelo menos um slide.' : '';
+    }
+  }
+}
+
+/* ── Duplicar ─────────────────────────────────────────────────────── */
+
+/**
+ * Reenvia a música às telas depois de os índices mudarem, para o servidor não ficar com
+ * o array de estrofes antigo (próximo slide, M3). Não mexe em histórico nem na seleção.
+ */
+function reenviarMusicaProjetadaAposReindexar() {
+  if (!estadoPainel.projecaoMusicaEmitidaNoServidor || !projecao.pronta() || !estadoPainel.musicaAtiva) return;
+  if (!(estadoPainel.estrofeAtiva >= 0)) return;
+  projecao.enviar('exibir_musica', montarPayloadExibirMusica(estadoPainel.estrofeAtiva));
+}
+
+async function duplicarSlideDaFaixa(slideIndex) {
+  const m = estadoPainel.musicaAtiva;
+  if (!m || !Array.isArray(m.estrofes)) return;
+  const r = duplicarEstrofeNoIndice(m.estrofes, slideIndex, estadoPainel.estrofeAtiva);
+  if (!r) return;
+  const ativaAntes = estadoPainel.estrofeAtiva;
+  m.estrofes.splice(0, m.estrofes.length, ...r.estrofes);
+  estadoPainel.estrofeAtiva = r.estrofeAtiva;
+  if (selecaoSlides.estaAtiva()) {
+    selecaoSlides.redefinirTotal(m.estrofes.length, remapearIndicesAposDuplicar(selecaoSlides.indices(), r.indiceCopia));
+  }
+  renderEstrofesEditor();
+  renderSlidesStrip();
+  atualizarPreviewOperador();
+  marcacaoEstrofeEditor();
+  /* Só os índices a partir da cópia mudaram; se o ativo ficou antes dela o servidor ainda
+     aponta para o slide certo, mas o array dele está velho — reenviar mesmo assim. */
+  if (ativaAntes !== r.estrofeAtiva || estadoPainel.projecaoMusicaEmitidaNoServidor) {
+    reenviarMusicaProjetadaAposReindexar();
+  }
+  await persistirMantendoSelecao();
 }
 
 export function fecharSlideQuickEditModal() {
@@ -335,10 +510,11 @@ async function confirmarSlideQuickEdit() {
   const ta = document.getElementById('slide-quick-edit-ta');
   aplicarSeparacaoEstrofesPorLinhasVaziasNoIndice(idx, ta.value, { emitSocket: true });
   fecharSlideQuickEditModal();
-  await persistirMusicaAtivaNoServidor();
+  await persistirMantendoSelecao();
 }
 
 export function fecharSlideDeleteConfirmModal() {
+  indicesExclusaoPendente = [];
   const delBd = document.getElementById('slide-delete-confirm-backdrop');
   if (delBd) {
     delBd.hidden = true;
@@ -346,32 +522,70 @@ export function fecharSlideDeleteConfirmModal() {
   }
 }
 
-function abrirSlideDeleteConfirmModal() {
-  const idx = slideQuickEditIndex;
-  if (idx === null || !estadoPainel.musicaAtiva) return;
-  const nEl = document.getElementById('slide-delete-confirm-num');
-  if (nEl) nEl.textContent = String(idx + 1);
+/** Índices (0-based) à espera da confirmação no modal de exclusão. */
+let indicesExclusaoPendente = [];
+
+function listarNumerosSlides(indices) {
+  const nums = indices.map((i) => String(i + 1));
+  if (nums.length <= 1) return nums.join('');
+  return `${nums.slice(0, -1).join(', ')} e ${nums[nums.length - 1]}`;
+}
+
+/**
+ * Pede confirmação para excluir os slides `indices` (um ou vários). Base única da exclusão:
+ * menu de contexto, barra da seleção e botão «Excluir slide» da edição rápida.
+ */
+function pedirExclusaoSlides(indices) {
+  const est = estadoPainel.musicaAtiva?.estrofes;
+  if (!Array.isArray(est)) return;
+  const alvos = normalizarIndicesExclusao(indices, est.length);
+  if (!alvos.length) return;
+  if (est.length - alvos.length < 1) {
+    alert('É necessário pelo menos uma estrofe.');
+    return;
+  }
   const delBd = document.getElementById('slide-delete-confirm-backdrop');
   if (!delBd) return;
+  indicesExclusaoPendente = alvos;
+  const varios = alvos.length > 1;
+  const h = document.getElementById('slide-delete-confirm-heading');
+  if (h) h.textContent = varios ? `Excluir ${alvos.length} slides?` : 'Excluir este slide?';
+  const txt = document.getElementById('slide-delete-confirm-texto');
+  if (txt) {
+    txt.textContent = varios
+      ? `Os slides ${listarNumerosSlides(alvos)} serão removidos. A música ficará com menos ${alvos.length} slides e será gravada no servidor.`
+      : `O slide ${alvos[0] + 1} será removido. A música ficará com menos um slide e será gravada no servidor.`;
+  }
+  const btn = document.getElementById('slide-delete-confirm-excluir');
+  if (btn) btn.textContent = varios ? 'Excluir slides' : 'Excluir slide';
   delBd.hidden = false;
   delBd.setAttribute('aria-hidden', 'false');
 }
 
 async function executarExclusaoSlideConfirmada() {
-  const idx = slideQuickEditIndex;
-  if (idx === null || !estadoPainel.musicaAtiva) return;
-  if (estadoPainel.musicaAtiva.estrofes.length <= 1) {
+  const m = estadoPainel.musicaAtiva;
+  const pendentes = indicesExclusaoPendente;
+  indicesExclusaoPendente = [];
+  if (!m || !Array.isArray(m.estrofes) || !pendentes.length) {
+    fecharSlideDeleteConfirmModal();
+    return;
+  }
+  const r = excluirEstrofesNosIndices(m.estrofes, pendentes, estadoPainel.estrofeAtiva);
+  if (!r) {
     alert('É necessário pelo menos uma estrofe.');
     fecharSlideDeleteConfirmModal();
     return;
   }
 
-  estadoPainel.musicaAtiva.estrofes.splice(idx, 1);
-  if (estadoPainel.estrofeAtiva === idx) estadoPainel.estrofeAtiva = Math.max(0, idx - 1);
-  else if (estadoPainel.estrofeAtiva > idx) estadoPainel.estrofeAtiva = estadoPainel.estrofeAtiva - 1;
+  m.estrofes.splice(0, m.estrofes.length, ...r.estrofes);
+  estadoPainel.estrofeAtiva = r.estrofeAtiva;
 
-  if (estadoPainel.estrofeAtiva >= estadoPainel.musicaAtiva.estrofes.length) {
-    estadoPainel.estrofeAtiva = estadoPainel.musicaAtiva.estrofes.length - 1;
+  /* Seleção: o que foi excluído sai; o resto acompanha as novas posições. Sem nada marcado
+     (ex.: acabou de excluir a seleção inteira) o modo termina. */
+  if (selecaoSlides.estaAtiva()) {
+    const restantes = remapearIndicesAposExclusao(selecaoSlides.indices(), r.removidos);
+    if (restantes.length) selecaoSlides.redefinirTotal(m.estrofes.length, restantes);
+    else selecaoSlides.sair();
   }
 
   fecharSlideDeleteConfirmModal();
@@ -390,17 +604,13 @@ async function executarExclusaoSlideConfirmada() {
     emitirEstrofeAoServidor(estadoPainel.estrofeAtiva);
   }
 
-  await persistirMusicaAtivaNoServidor();
+  await persistirMantendoSelecao();
 }
 
 function excluirSlideEdicaoRapida() {
   const idx = slideQuickEditIndex;
   if (idx === null || !estadoPainel.musicaAtiva) return;
-  if (estadoPainel.musicaAtiva.estrofes.length <= 1) {
-    alert('É necessário pelo menos uma estrofe.');
-    return;
-  }
-  abrirSlideDeleteConfirmModal();
+  pedirExclusaoSlides([idx]);
 }
 
 export function setupSlidesStripContextMenuEEdicaoRapida() {
@@ -427,6 +637,34 @@ export function setupSlidesStripContextMenuEEdicaoRapida() {
   });
   document.getElementById('slide-delete-confirm-cancel')?.addEventListener('click', () => fecharSlideDeleteConfirmModal());
   document.getElementById('slide-delete-confirm-excluir')?.addEventListener('click', () => executarExclusaoSlideConfirmada());
+  document.getElementById('slides-selecao-excluir')?.addEventListener('click', () => pedirExclusaoSlides(selecaoSlides.indices()));
+  document.getElementById('slides-selecao-concluir')?.addEventListener('click', () => sairSelecaoSlides());
+  /*
+   * Escape com o menu do slide aberto só fecha o menu; com a seleção múltipla ativa, só sai
+   * dela. Fase de captura, para correr antes do atalho global — onde Escape no modo Slides
+   * encerra a projeção e descarrega a música. Com modal, outro menu ou campo de texto à
+   * frente, o Escape é deles.
+   */
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key !== 'Escape') return;
+      if (menuContextoSlideStrip.estaAberto()) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        fecharMenuContextoSlideStrip();
+        return;
+      }
+      if (!selecaoSlides.estaAtiva()) return;
+      if (document.querySelector('.slide-quick-edit-backdrop:not([hidden]), .menu-flutuante:not([hidden])')) return;
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      sairSelecaoSlides();
+    },
+    true
+  );
   configurarArrasteDialogQuickEdit();
 }
 

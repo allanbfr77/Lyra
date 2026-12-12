@@ -50,10 +50,10 @@ let letrasBuscaAbort = null;
 
 let listaLocalRenderizada = [];
 
-const SVG_MENU_DUPLICAR =
+export const SVG_MENU_DUPLICAR =
   '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg>';
 
-const SVG_MENU_SELECIONAR_VARIAS =
+export const SVG_MENU_SELECIONAR_VARIAS =
   '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/><path d="m3.5 16 2 2 4-4"/><path d="M13 7h8"/></svg>';
 
 export async function carregarMusicas() {

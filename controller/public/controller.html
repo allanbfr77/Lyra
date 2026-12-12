@@ -841,6 +841,13 @@
     </div>
   </div>
   <div class="slides-grid-viewport" id="slides-grid-viewport">
+    <!-- Seleção múltipla (menu de contexto do slide → «Selecionar»). Irmã da grelha, no topo
+         do viewport, pelo mesmo motivo do aviso abaixo. -->
+    <div class="slides-selecao-bar" id="slides-selecao-bar" role="toolbar" aria-label="Seleção de slides" hidden>
+      <span class="slides-selecao-contagem" id="slides-selecao-contagem" aria-live="polite"></span>
+      <button type="button" class="btn danger sm" id="slides-selecao-excluir" disabled>Excluir selecionados</button>
+      <button type="button" class="btn sm" id="slides-selecao-concluir">Concluir</button>
+    </div>
     <!--
       Irmão da grelha, e não filho: `ajustarEncaixeGrelhaSlidesModoSlides()` mede os
       filhos de `#slides-grid` para dimensionar os chips, e um parágrafo lá dentro
@@ -905,8 +912,8 @@
 <div id="slide-delete-confirm-backdrop" class="slide-quick-edit-backdrop" hidden aria-hidden="true">
   <div class="slide-quick-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="slide-delete-confirm-heading">
     <h3 id="slide-delete-confirm-heading">Excluir este slide?</h3>
-    <p class="slide-quick-edit-hint">
-      O slide <strong id="slide-delete-confirm-num"></strong> será removido. A música ficará com menos um slide e será gravada no servidor.
+    <p class="slide-quick-edit-hint" id="slide-delete-confirm-texto">
+      O slide selecionado será removido. A música ficará com menos um slide e será gravada no servidor.
     </p>
     <div class="slide-quick-edit-actions">
       <button type="button" class="btn" id="slide-delete-confirm-cancel">Cancelar</button>

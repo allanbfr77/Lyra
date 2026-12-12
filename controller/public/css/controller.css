@@ -5954,6 +5954,68 @@ body.app-mod-slides .slide-chip .slide-snippet {
   outline: none;
 }
 
+/* ── Seleção múltipla da faixa (menu de contexto → «Selecionar») ──────────
+   Em modo de seleção cada chip de estrofe ganha um círculo no canto superior
+   esquerdo; marcado, o círculo enche-se de dourado com um visto e o cartão
+   recebe um contorno interno — distinto do anel do slide ativo. */
+.slides-grid--selecionando .slide-chip:not(.slide-chip--preto) {
+  position: relative;
+}
+.slides-grid--selecionando .slide-chip:not(.slide-chip--preto)::before {
+  content: '';
+  position: absolute;
+  top: calc(6px * var(--slide-chip-zoom, 1));
+  left: calc(6px * var(--slide-chip-zoom, 1));
+  width: calc(16px * var(--slide-chip-zoom, 1));
+  height: calc(16px * var(--slide-chip-zoom, 1));
+  border-radius: 50%;
+  border: 2px solid var(--text-dim);
+  box-sizing: border-box;
+  background: transparent;
+  pointer-events: none;
+}
+.slides-grid--selecionando .slide-chip--preto {
+  opacity: 0.4;
+  cursor: default;
+}
+.slide-chip.slide-chip--selecionado {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+  background: rgba(166,124,45,0.16);
+}
+.slide-chip.slide-chip--selecionado:focus,
+.slide-chip.slide-chip--selecionado:focus-visible {
+  outline: 3px solid var(--accent);
+}
+.slides-grid--selecionando .slide-chip.slide-chip--selecionado::before {
+  border-color: var(--accent);
+  background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center / 75% no-repeat;
+}
+
+.slides-selecao-bar {
+  display: flex;
+  flex: 0 0 auto;
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 3px 6px 3px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: rgba(166,124,45,0.1);
+}
+.slides-selecao-bar[hidden] {
+  display: none;
+}
+.slides-selecao-contagem {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .slide-num {
   font-family: var(--slide-font);
   font-weight: 700;
