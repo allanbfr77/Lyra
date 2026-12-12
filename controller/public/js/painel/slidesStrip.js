@@ -567,7 +567,7 @@ function aplicarSelecaoNaFaixa() {
     const cont = document.getElementById('slides-selecao-contagem');
     if (cont) {
       cont.textContent =
-        qtd === 0 ? 'Clique nos slides para selecionar' : qtd === 1 ? '1 slide selecionado' : `${qtd} slides selecionados`;
+        qtd === 0 ? 'Nenhum selecionado' : qtd === 1 ? '1 selecionado' : `${qtd} selecionados`;
     }
     const btnExc = document.getElementById('slides-selecao-excluir');
     if (btnExc) {

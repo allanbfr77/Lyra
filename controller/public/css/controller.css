@@ -5995,42 +5995,101 @@ body.app-mod-slides .slide-chip .slide-snippet {
   background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center / 75% no-repeat;
 }
 
+/* ── Cápsulas dos modos Reorganizar / Selecionar ───────────────────────
+   Vivem na linha do subtítulo («Artista · N slides»), à direita dele — ver
+   `.slides-dock-subtitulo`. Mesma altura e desenho nas duas: trocar de modo
+   não mexe em nada à volta. Cores do tema (dourado `--accent`, `--red`). */
 .slides-barras-acao {
   display: flex;
-  flex: 0 0 auto;
-  flex-wrap: wrap;
+  /* Encolhe só depois de o subtítulo ter ido todo para as reticências: o texto tem peso
+     1000 (ver `.slides-dock-subtitulo-texto`), a cápsula 1. */
+  flex: 0 1 auto;
+  min-width: 0;
   align-items: center;
   gap: 8px;
+  pointer-events: auto;
 }
-.slides-barras-acao:has(> :not([hidden])) {
-  margin: 0 0 10px;
-}
-.slides-selecao-bar,
-.slides-reorg-bar {
-  display: flex;
-  flex: 0 0 auto;
-  width: fit-content;
-  max-width: 100%;
+.slides-capsula {
+  --capsula-h: 32px;
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  height: var(--capsula-h);
+  padding: 0 3px 0 14px;
   box-sizing: border-box;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 3px 6px 3px 12px;
   border: 1px solid var(--accent);
-  border-radius: 8px;
-  background: rgba(166,124,45,0.1);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1;
+  color: var(--text);
+  white-space: nowrap;
 }
-.slides-selecao-bar[hidden],
-.slides-reorg-bar[hidden] {
+.slides-capsula[hidden] {
   display: none;
 }
-.slides-reorg-bar {
-  border-style: dashed;
+.slides-capsula-icone {
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin-left: -2px;
+  color: var(--accent);
 }
-.slides-reorg-texto {
-  font-size: 12px;
-  font-weight: 600;
+.slides-capsula-texto {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--fw-semibold, 600);
+  margin-right: 4px;
+}
+.slides-capsula-btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  height: calc(var(--capsula-h) - 6px);
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: var(--fw-semibold, 600);
+  line-height: 1;
   white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s, opacity 0.15s;
+}
+.slides-capsula-btn svg {
+  flex: 0 0 auto;
+}
+.slides-capsula-btn--concluir {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.slides-capsula-btn--concluir:hover {
+  background: var(--accent2);
+  border-color: var(--accent2);
+}
+.slides-capsula-btn--excluir {
+  background: transparent;
+  border-color: var(--red);
+  color: var(--red);
+}
+.slides-capsula-btn--excluir:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--red) 15%, transparent);
+}
+.slides-capsula-btn--excluir:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.slides-capsula-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* ── Modo Reorganizar ─────────────────────────────────────────────────
@@ -6056,12 +6115,6 @@ body.app-mod-slides .slide-chip .slide-snippet {
 .slides-grid--reorganizando .slide-chip.slide-chip--soltar-depois {
   box-shadow: inset -6px 0 0 var(--accent), 0 0 0 2px rgba(166,124,45,0.45);
 }
-.slides-selecao-contagem {
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
 .slide-num {
   font-family: var(--slide-font);
   font-weight: 700;
@@ -7217,26 +7270,39 @@ body.app-mod-slides .slides-grid .slide-chip.ativo ~ .slide-chip:not(.slide-chip
 }
 
 body.app-mod-slides:has(#slides-grid .slide-chip) .slides-dock-subtitulo {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 16px;
   grid-column: 2;
   grid-row: 2;
   align-self: start;
-  justify-self: start;
+  justify-self: stretch;
   /* 64px = 12 (respiro do cabeçalho) + 52 (linha do título): fica colado embaixo dele. */
   padding: 64px 16px 0;
-  max-width: 100%;
+  /* Altura fixa da linha (24px): a cápsula (32px) transborda 4px para cima e para baixo,
+     dentro do respiro do cabeçalho, sem nunca aumentar a linha da grelha — os slides
+     não se mexem ao entrar, sair ou trocar de modo. */
+  height: calc(64px + 24px);
+  min-width: 0;
   box-sizing: border-box;
+  overflow: visible;
   pointer-events: none;
   font-size: var(--fs-650);
   line-height: 24px;
   color: #8c8c93;
   white-space: nowrap;
+}
+
+/* O texto encolhe com reticências; a cápsula nunca encolhe nem o sobrepõe. */
+body.app-mod-slides .slides-dock-subtitulo-texto {
+  flex: 0 1000 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 /* «Artista» (JS) + « · N slides» (contador CSS), como no Home. */
-body.app-mod-slides .slides-dock-subtitulo::after {
+body.app-mod-slides .slides-dock-subtitulo-texto::after {
   content: ' · ' counter(slides-n) ' slides';
 }
 
