@@ -1,6 +1,6 @@
 {
   "name": "lyra-controller",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "Controlador Lyra — PC operador",
   "main": "src/main.js",
   "scripts": {
